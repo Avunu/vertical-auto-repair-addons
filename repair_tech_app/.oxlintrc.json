@@ -1,13 +1,6 @@
 {
   "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": [
-    "typescript",
-    "react",
-    "jsx-a11y",
-    "import",
-    "unicorn",
-    "promise"
-  ],
+  "plugins": ["typescript", "react", "jsx-a11y", "import", "unicorn", "promise"],
   "categories": {
     "correctness": "error",
     "suspicious": "error",
@@ -22,10 +15,7 @@
     "no-console": [
       "error",
       {
-        "allow": [
-          "error",
-          "warn"
-        ]
+        "allow": ["error", "warn"]
       }
     ],
     "import/no-cycle": "error",
@@ -33,9 +23,7 @@
     "import/no-unassigned-import": [
       "error",
       {
-        "allow": [
-          "**/*.css"
-        ]
+        "allow": ["**/*.css"]
       }
     ]
   },

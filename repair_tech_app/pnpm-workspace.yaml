@@ -7,4 +7,5 @@
 allowBuilds:
   "@astryxdesign/cli": false
   "@astryxdesign/core": false
+  "@swc/core": set this to true or false
   esbuild: false
