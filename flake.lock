@@ -49,11 +49,11 @@
     "avunu-fleet-addons": {
       "flake": false,
       "locked": {
-        "lastModified": 1794344790,
-        "narHash": "sha256-kf0415+dDR5PRt6bu1UFo+wbW0tDAYk+z6p2c43v9pQ=",
+        "lastModified": 1795431407,
+        "narHash": "sha256-pQQl/Y7pPRbt9VwSLQWzK1mxU92ZqHCL6viF1wPwCWk=",
         "owner": "Avunu",
         "repo": "fleet-addons",
-        "rev": "1c16c6087d754f004618a6e3e1d7db0212841f08",
+        "rev": "e26b0a0f10cedd81ac957566d3b778f123cdee0b",
         "type": "github"
       },
       "original": {
@@ -338,11 +338,11 @@
     "muk-it-odoo-modules": {
       "flake": false,
       "locked": {
-        "lastModified": 1794303283,
-        "narHash": "sha256-N+M/iwLIBF5xZSEwMmuAYJEMIT80bu0kNrA4Pc6uAQE=",
+        "lastModified": 1795165971,
+        "narHash": "sha256-l2U3HjB74o6TJ3vbdNyifQ6EUhbw8aHtbmceJIVR7yY=",
         "owner": "muk-it",
         "repo": "odoo-modules",
-        "rev": "29aa95f86527ac762b87836019fee4bc093ad63a",
+        "rev": "03a531eef986965bcf3a50790d47f186a1689dfb",
         "type": "github"
       },
       "original": {
@@ -641,11 +641,11 @@
     "oca-project": {
       "flake": false,
       "locked": {
-        "lastModified": 1794301372,
-        "narHash": "sha256-uK37rt4pVrDYeeMf0UuYwBK+QcPjiY+89JEIoX21/xQ=",
+        "lastModified": 1795182378,
+        "narHash": "sha256-s2MED765nOf+UO+OF56lyftk4WVmk3N/ACMn5w4KIhk=",
         "owner": "OCA",
         "repo": "project",
-        "rev": "7c9e3a2fffab1fa09e9317803a892a3bee78f878",
+        "rev": "866e62ddfd07b89c59e400c5aeac612a5a0be38e",
         "type": "github"
       },
       "original": {
