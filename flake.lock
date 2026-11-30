@@ -49,11 +49,11 @@
     "avunu-fleet-addons": {
       "flake": false,
       "locked": {
-        "lastModified": 1794344790,
-        "narHash": "sha256-kf0415+dDR5PRt6bu1UFo+wbW0tDAYk+z6p2c43v9pQ=",
+        "lastModified": 1795431407,
+        "narHash": "sha256-pQQl/Y7pPRbt9VwSLQWzK1mxU92ZqHCL6viF1wPwCWk=",
         "owner": "Avunu",
         "repo": "fleet-addons",
-        "rev": "1c16c6087d754f004618a6e3e1d7db0212841f08",
+        "rev": "e26b0a0f10cedd81ac957566d3b778f123cdee0b",
         "type": "github"
       },
       "original": {
