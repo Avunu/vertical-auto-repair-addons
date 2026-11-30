@@ -2262,7 +2262,7 @@ wheels = [
 
 [[package]]
 name = "odoo-addon-shop-vehicle-catalog"
-version = "18.0.1.0.0"
+version = "18.0.1.1.0"
 source = { directory = "../.odoo-nix/modules/fleet-addons/shop_vehicle_catalog" }
 dependencies = [
     { name = "odoo" },
@@ -2273,7 +2273,7 @@ requires-dist = [{ name = "odoo", specifier = "==18.0.*" }]
 
 [[package]]
 name = "odoo-addon-shop-vehicle-vin"
-version = "18.0.1.0.0"
+version = "18.0.1.1.0"
 source = { directory = "../.odoo-nix/modules/fleet-addons/shop_vehicle_vin" }
 dependencies = [
     { name = "odoo" },
