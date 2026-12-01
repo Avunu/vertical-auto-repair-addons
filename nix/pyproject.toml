@@ -22,8 +22,7 @@ dependencies = [
     "odoo-addon-fleet_vehicle_inspection_template",
     "odoo-addon-repair_fleet_vehicle",
     "odoo-addon-repair_purchase_order_parts",
-    "odoo-addon-edi_purchase_order_import",
-    "odoo-addon-edi_purchase_oca",
+    "odoo-addon-purchase_llamaindex_import",
     "odoo-addon-queue_job",
     "odoo-addon-repair_service_so_sync",
     "odoo-addon-repair_timesheet_time_control",
@@ -64,8 +63,7 @@ dev = [
     "responses",
     # Sibling Avunu addons reached only through another packaged addon: uv applies
     # [tool.uv.sources] to direct requirements, and these aren't on PyPI.
-    "odoo-addon-base_import_pdf_by_template_engine",
-    "odoo-addon-import_from_email",
+    "odoo-addon-llamaindex_document_import",
 ]
 
 [tool.uv]
@@ -73,6 +71,12 @@ dev = [
 package = false
 # gevent < 23.7 imports pkg_resources, which setuptools >= 81 dropped.
 constraint-dependencies = ["setuptools<81"]
+# llamaindex_document_import's shared core (Avunu/llamaindex-edi), from a release tag
+# until it is on PyPI. An override, because uv applies sources to direct dependencies
+# only, and this one comes through the addon.
+override-dependencies = [
+    "llamaindex-edi @ git+https://github.com/Avunu/llamaindex-edi@v0.4.0",
+]
 
 # OCB, and the packaged modules of the external sources (non-editable: they
 # are store paths). Managed by lib/oca_sources.py; do not edit by hand.
@@ -304,6 +308,7 @@ constraint-dependencies = ["setuptools<81"]
     "odoo-addon-l10n_us_sales_tax_engine" = { path = "../.odoo-nix/modules/l10n-usa/l10n_us_sales_tax_engine" }
     "odoo-addon-l10n_us_sales_tax_provider_api_ninjas" = { path = "../.odoo-nix/modules/l10n-usa/l10n_us_sales_tax_provider_api_ninjas" }
     "odoo-addon-l10n_us_sales_tax_provider_ziptax" = { path = "../.odoo-nix/modules/l10n-usa/l10n_us_sales_tax_provider_ziptax" }
+    "odoo-addon-llamaindex_document_import" = { path = "../.odoo-nix/modules/edi-addons/llamaindex_document_import" }
     "odoo-addon-mail_cleanup" = { path = "../.odoo-nix/modules/server-tools/mail_cleanup" }
     "odoo-addon-mail_environment" = { path = "../.odoo-nix/modules/server-env/mail_environment" }
     "odoo-addon-mail_environment_google_gmail" = { path = "../.odoo-nix/modules/server-env/mail_environment_google_gmail" }
@@ -386,6 +391,7 @@ constraint-dependencies = ["setuptools<81"]
     "odoo-addon-project_type" = { path = "../.odoo-nix/modules/project/project_type" }
     "odoo-addon-project_update_portal" = { path = "../.odoo-nix/modules/project/project_update_portal" }
     "odoo-addon-project_version" = { path = "../.odoo-nix/modules/project/project_version" }
+    "odoo-addon-purchase_llamaindex_import" = { path = "../.odoo-nix/modules/edi-addons/purchase_llamaindex_import" }
     "odoo-addon-purchase_order_import" = { path = "../.odoo-nix/modules/edi/purchase_order_import" }
     "odoo-addon-purchase_order_import_ubl" = { path = "../.odoo-nix/modules/edi/purchase_order_import_ubl" }
     "odoo-addon-purchase_order_ubl" = { path = "../.odoo-nix/modules/edi/purchase_order_ubl" }
@@ -562,17 +568,16 @@ packages = []
 [tool.uv.extra-build-dependencies]
 # >>> odoo-nix: sdist build deps (managed) >>>
 "docopt" = ["setuptools"]
+"llamaindex-edi" = ["setuptools"]
 "odoo" = ["setuptools"]
-"odoo-addon-base-import-pdf-by-template-engine" = ["setuptools"]
 "odoo-addon-base-rest" = ["setuptools"]
-"odoo-addon-edi-purchase-oca" = ["setuptools"]
-"odoo-addon-edi-purchase-order-import" = ["setuptools"]
 "odoo-addon-fleet-vehicle-inspection" = ["setuptools"]
 "odoo-addon-fleet-vehicle-inspection-template" = ["setuptools"]
 "odoo-addon-hr-timesheet-sheet" = ["setuptools"]
-"odoo-addon-import-from-email" = ["setuptools"]
 "odoo-addon-jsonifier" = ["setuptools"]
 "odoo-addon-l10n-us-gaap" = ["setuptools"]
+"odoo-addon-llamaindex-document-import" = ["setuptools"]
+"odoo-addon-purchase-llamaindex-import" = ["setuptools"]
 "odoo-addon-queue-job" = ["setuptools"]
 "odoo-addon-repair-fleet-vehicle" = ["setuptools"]
 "odoo-addon-repair-order-template-service" = ["setuptools"]

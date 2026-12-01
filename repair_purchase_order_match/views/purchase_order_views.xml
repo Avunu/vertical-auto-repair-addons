@@ -88,8 +88,8 @@
                 <separator />
                 <filter
                     name="imported_from_email"
-                    string="Imported from email"
-                    domain="[('exchange_related_record_ids', '!=', False)]"
+                    string="Imported"
+                    domain="[('llamaindex_imported', '=', True)]"
                 />
             </search>
         </field>
