@@ -271,6 +271,7 @@ override-dependencies = [
     "odoo-addon-hr_timesheet_day_week" = { path = "../.odoo-nix/modules/timesheet/hr_timesheet_day_week" }
     "odoo-addon-hr_timesheet_editable_top" = { path = "../.odoo-nix/modules/timesheet/hr_timesheet_editable_top" }
     "odoo-addon-hr_timesheet_employee_analytic_tag" = { path = "../.odoo-nix/modules/timesheet/hr_timesheet_employee_analytic_tag" }
+    "odoo-addon-hr_timesheet_manager_approver" = { path = "../.odoo-nix/modules/timesheet/hr_timesheet_manager_approver" }
     "odoo-addon-hr_timesheet_name_customer" = { path = "../.odoo-nix/modules/timesheet/hr_timesheet_name_customer" }
     "odoo-addon-hr_timesheet_portal" = { path = "../.odoo-nix/modules/timesheet/hr_timesheet_portal" }
     "odoo-addon-hr_timesheet_report" = { path = "../.odoo-nix/modules/timesheet/hr_timesheet_report" }
@@ -289,6 +290,7 @@ override-dependencies = [
     "odoo-addon-hr_timesheet_type_non_billable" = { path = "../.odoo-nix/modules/timesheet/hr_timesheet_type_non_billable" }
     "odoo-addon-hr_timesheet_unusual_days" = { path = "../.odoo-nix/modules/timesheet/hr_timesheet_unusual_days" }
     "odoo-addon-html_text" = { path = "../.odoo-nix/modules/server-tools/html_text" }
+    "odoo-addon-http_api_dispatcher" = { path = "../.odoo-nix/modules/rest-framework/http_api_dispatcher" }
     "odoo-addon-iap_alternative_provider" = { path = "../.odoo-nix/modules/server-tools/iap_alternative_provider" }
     "odoo-addon-impersonate_login" = { path = "../.odoo-nix/modules/server-auth/impersonate_login" }
     "odoo-addon-import_create_missing" = { path = "../.odoo-nix/modules/edi-addons/import_create_missing" }
@@ -306,6 +308,7 @@ override-dependencies = [
     "odoo-addon-l10n_us_mis_financial_report" = { path = "../.odoo-nix/modules/l10n-usa/l10n_us_mis_financial_report" }
     "odoo-addon-l10n_us_partner_legal_number" = { path = "../.odoo-nix/modules/l10n-usa/l10n_us_partner_legal_number" }
     "odoo-addon-l10n_us_sales_tax_engine" = { path = "../.odoo-nix/modules/l10n-usa/l10n_us_sales_tax_engine" }
+    "odoo-addon-l10n_us_sales_tax_engine_origin_sourcing" = { path = "../.odoo-nix/modules/l10n-usa/l10n_us_sales_tax_engine_origin_sourcing" }
     "odoo-addon-l10n_us_sales_tax_provider_api_ninjas" = { path = "../.odoo-nix/modules/l10n-usa/l10n_us_sales_tax_provider_api_ninjas" }
     "odoo-addon-l10n_us_sales_tax_provider_ziptax" = { path = "../.odoo-nix/modules/l10n-usa/l10n_us_sales_tax_provider_ziptax" }
     "odoo-addon-llamaindex_document_import" = { path = "../.odoo-nix/modules/edi-addons/llamaindex_document_import" }

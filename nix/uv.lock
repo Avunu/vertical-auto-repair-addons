@@ -2174,7 +2174,7 @@ requires-dist = [
 
 [[package]]
 name = "odoo-addon-repair-stage"
-version = "18.0.1.0.0"
+version = "18.0.1.1.2"
 source = { directory = "../.odoo-nix/modules/repair-addons/repair_stage" }
 dependencies = [
     { name = "odoo" },
@@ -2243,7 +2243,7 @@ wheels = [
 
 [[package]]
 name = "odoo-addon-shop-vehicle-catalog"
-version = "18.0.1.1.0"
+version = "18.0.1.2.0"
 source = { directory = "../.odoo-nix/modules/fleet-addons/shop_vehicle_catalog" }
 dependencies = [
     { name = "odoo" },
