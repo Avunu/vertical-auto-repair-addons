@@ -1,19 +1,29 @@
 # Copyright 2026 Avunu LLC (avu.nu)
 # License AGPL-3.0 or later (https://www.gnu.org/licenses/agpl.html).
+import base64
+import json
 from unittest import mock
 from unittest.mock import MagicMock, patch
 
+from llamaindex_edi.client import Classification, ExtractionResult
 from werkzeug.exceptions import BadRequest
 from werkzeug.utils import redirect
 
 from odoo.tests import TransactionCase, tagged
 
+from odoo.addons.llamaindex_document_import.services import tasks
+from odoo.addons.purchase_llamaindex_import.models.purchase_order import (
+    NOTICE_SUBTYPE,
+    NOTIFY_GROUP_PARAM,
+    REPLY_ALLOWED_PARAM,
+)
+from odoo.addons.queue_job.tests.common import trap_jobs
 from odoo.addons.repair_purchase_order_match.controllers.main import (
     RepairPurchaseOrderMatchController,
 )
 from odoo.addons.repair_purchase_order_match.models import purchase_order as po_module
 
-ALIAS_NAME = "match-orders"
+ALIAS_NAME = "documents"
 ALIAS_DOMAIN = "match-notice-test.example"
 ALIAS_EMAIL = f"{ALIAS_NAME}@{ALIAS_DOMAIN}"
 SHOP_EMAIL = "orders@shop.example"
@@ -31,20 +41,31 @@ X-Forwarded-For: {shop_email} {alias}
 X-Forwarded-To: {alias}
 Date: Mon, 09 Nov 2026 10:00:00 +0000
 MIME-Version: 1.0
+Content-Type: multipart/mixed; boundary="BOUNDARY"
+
+--BOUNDARY
 Content-Type: text/plain; charset="utf-8"
 
-Order #: ORD-M{n}
-Vendor: MATCH NOTICE TEST VENDOR
-PO Number: {po_number}
+Please find our order confirmation attached.
+--BOUNDARY
+Content-Type: application/pdf; name="order.pdf"
+Content-Disposition: attachment; filename="order.pdf"
+Content-Transfer-Encoding: base64
+
+{pdf}
+--BOUNDARY--
 """
+VENDOR_NAME = "MATCH NOTICE TEST VENDOR"
+PARAM = "llamaindex_document_import."
 
 
 @tagged("post_install", "-at_install")
 class TestMatchNotices(TransactionCase):
     """The notices of `repair_purchase_order_match` end to end: a vendor's
-    email forwarded into an exchange record by a mail alias (through the real
-    mail gateway) confirms a purchase order; the suggestion is an outstanding
-    notice for the notify group and one email to the shop mailbox; matching
+    email forwarded to the document import address (through the real mail
+    gateway, then the import with LlamaCloud mocked) confirms a purchase
+    order; the suggestion is an outstanding notice for the notify group and
+    one email to the shop mailbox; matching
     the order by any route clears them; the repair order only gets internal
     notes, so its customer follower is never emailed.
     """
@@ -57,7 +78,7 @@ class TestMatchNotices(TransactionCase):
         ref = cls.env.ref
         cls.unit = ref("uom.product_uom_unit")
         cls.vendor = cls.env["res.partner"].create(
-            {"name": "MATCH NOTICE TEST VENDOR", "email": VENDOR_EMAIL}
+            {"name": VENDOR_NAME, "email": VENDOR_EMAIL}
         )
         cls.customer = cls.env["res.partner"].create(
             {"name": "Match Notice Customer", "email": CUSTOMER_EMAIL}
@@ -95,11 +116,11 @@ class TestMatchNotices(TransactionCase):
             "gateway", internal | ref("purchase.group_purchase_user")
         )
         cls.env["ir.config_parameter"].sudo().set_param(
-            "edi_purchase_order_import.notify_group_id", cls.group.id
+            NOTIFY_GROUP_PARAM, cls.group.id
         )
         # the shop mailboxes the emailed notices may go to
         cls.env["ir.config_parameter"].sudo().set_param(
-            "edi_purchase_order_import.reply_allowed", "@shop.example"
+            REPLY_ALLOWED_PARAM, "@shop.example"
         )
         cls._setup_mail_alias()
 
@@ -121,84 +142,29 @@ class TestMatchNotices(TransactionCase):
 
     @classmethod
     def _setup_mail_alias(cls):
-        ref = cls.env.ref
-        template = cls.env["base.import.pdf.template"].create(
+        """The document import address, and a rule that turns a vendor's
+        order confirmation into a purchase order and confirms it."""
+        params = cls.env["ir.config_parameter"].sudo()
+        params.set_param(PARAM + "enabled", "True")
+        params.set_param(PARAM + "api_key", "test-key")
+        params.set_param(
+            PARAM + "import_user_id", str(cls.env.ref("base.user_root").id)
+        )
+        cls.env["llamaindex.rule"].create(
             {
-                "name": "Match notice test template",
-                "extraction_mode": "plaintext",
-                "model_id": ref("purchase.model_purchase_order").id,
-                "auto_detect_pattern": "Order #:",
-                "line_ids": [
-                    (
-                        0,
-                        0,
-                        {
-                            "sequence": 10,
-                            "related_model": "header",
-                            "field_id": ref(
-                                "purchase.field_purchase_order__partner_id"
-                            ).id,
-                            "pattern": "Vendor: (.*)",
-                            "search_field_id": ref("base.field_res_partner__name").id,
-                        },
-                    ),
-                    (
-                        0,
-                        0,
-                        {
-                            "sequence": 11,
-                            "related_model": "header",
-                            "field_id": ref(
-                                "purchase.field_purchase_order__partner_ref"
-                            ).id,
-                            "pattern": "Order #: (.*)",
-                        },
-                    ),
-                    (
-                        0,
-                        0,
-                        {
-                            # the PO number the shop sent to the vendor
-                            "sequence": 12,
-                            "related_model": "header",
-                            "field_id": ref("purchase.field_purchase_order__origin").id,
-                            "pattern": "PO Number: (.*)",
-                        },
-                    ),
-                ],
-            }
-        )
-        backend_type = cls.env["edi.backend.type"].create(
-            {"name": "Match notice test type", "code": "match_notice_test_type"}
-        )
-        backend = cls.env["edi.backend"].create(
-            {"name": "Match notice test backend", "backend_type_id": backend_type.id}
-        )
-        exchange_type = cls.env["edi.exchange.type"].create(
-            {
-                "name": "Match notice test PO",
-                "code": "match_notice_test_po",
-                "direction": "input",
-                "backend_type_id": backend_type.id,
-                "backend_id": backend.id,
-                "process_model_id": cls.env["ir.model"]
-                ._get("edi.input.process.template")
-                .id,
-                "import_template_id": template.id,
-                "quick_exec": True,
+                "name": "Vendor order confirmation",
+                "code": "purchase_order",
+                "model_id": cls.env["ir.model"]._get_id("purchase.order"),
+                "classification_description": "A vendor's order confirmation",
+                # origin: the PO number the shop sent to the vendor
+                "included_fields": "partner_id, partner_ref, origin",
+                "duplicate_key_fields": "partner_id, partner_ref",
+                "confirm_method": "button_confirm",
             }
         )
         domain = cls.env["mail.alias.domain"].create({"name": ALIAS_DOMAIN})
-        cls.env["mail.alias"].create(
-            {
-                "alias_name": ALIAS_NAME,
-                "alias_domain_id": domain.id,
-                "alias_model_id": cls.env["ir.model"]._get("edi.exchange.record").id,
-                "alias_contact": "everyone",
-                "alias_defaults": repr(
-                    {"backend_id": backend.id, "type_code": exchange_type.code}
-                ),
-            }
+        cls.env.ref("llamaindex_document_import.mail_alias_document_import").write(
+            {"alias_domain_id": domain.id, "alias_name": ALIAS_NAME}
         )
 
     # -- helpers -----------------------------------------------------------
@@ -230,19 +196,56 @@ class TestMatchNotices(TransactionCase):
             )
         return repair
 
-    def _receive(self, n, po_number="NOT A REPAIR"):
-        """Feed an inbound email through the mail gateway (inline queue
-        jobs); return the purchase order it created, with one part line."""
-        before = self.env["edi.exchange.record"].search([]).ids
+    def _import_email(self, n, po_number):
+        """Feed an inbound email through the mail gateway, then run its
+        import with LlamaCloud mocked; return the purchase order."""
+        message_id = f"<inbound-match-{n}@vendor.example>"
         raw = RAW_EMAIL.format(
             alias=ALIAS_EMAIL,
             n=n,
             subject=SUBJECT,
             vendor_email=VENDOR_EMAIL,
             shop_email=SHOP_EMAIL,
-            po_number=po_number,
+            pdf=base64.b64encode(f"%PDF-1.4 order {n}".encode()).decode(),
         )
-        # the queue job is run by the tests themselves, when they want it
+        with trap_jobs():
+            self.env["mail.thread"].message_process(None, raw)
+        document = self.env["llamaindex.document"].search(
+            [("source_message_id.message_id", "=", message_id)]
+        )
+        self.assertEqual(len(document), 1)
+        data = {
+            "partner_id": VENDOR_NAME,
+            "partner_ref": f"ORD-M{n}",
+            "origin": po_number,
+        }
+        llama = {
+            "upload": "dfl-1",
+            "start_classify": "cls-1",
+            "poll_classify": Classification("purchase_order", 0.95, "an order"),
+            "start_extract": "ext-1",
+            "poll_extract": ExtractionResult(data=data, raw_json=json.dumps(data)),
+        }
+        with (
+            mock.patch.multiple(
+                tasks.llama_client,
+                **{
+                    name: mock.Mock(return_value=value) for name, value in llama.items()
+                },
+            ),
+            mock.patch.object(tasks, "_commit", lambda env: env.flush_all()),
+            mock.patch.object(tasks, "_rollback", lambda env: env.flush_all()),
+            trap_jobs(),
+        ):
+            document._llamaindex_process(0)
+        document.invalidate_recordset()
+        self.assertEqual(document.state, "completed", document.resolution_notes)
+        return document.res_reference
+
+    def _receive(self, n, po_number="NOT A REPAIR"):
+        """Import an inbound email; return the purchase order it created,
+        with one part line. The match job is run by the tests themselves,
+        when they want it."""
         with (
             mock.patch.object(
                 self.env.registry["purchase.order"],
@@ -255,15 +258,7 @@ class TestMatchNotices(TransactionCase):
                 lambda order: None,
             ),
         ):
-            self.env["mail.thread"].message_process(None, raw)
-        exchange = self.env["edi.exchange.record"].search([("id", "not in", before)])
-        self.assertEqual(len(exchange), 1)
-        self.assertEqual(
-            exchange.edi_exchange_state,
-            "input_processed",
-            exchange.exchange_error_traceback or exchange.exchange_error,
-        )
-        po = exchange.record
+            po = self._import_email(n, po_number)
         self.assertEqual(po.state, "purchase")
         po.write(
             {
@@ -305,9 +300,7 @@ class TestMatchNotices(TransactionCase):
 
     def _notices(self, record, outstanding=None):
         notices = record.message_ids.filtered(
-            lambda m: (
-                m.subtype_id == self.env.ref("edi_purchase_order_import.mt_edi_notice")
-            )
+            lambda m: (m.subtype_id == self.env.ref(NOTICE_SUBTYPE))
         )
         if outstanding is not None:
             notices = notices.filtered(
@@ -598,19 +591,10 @@ class TestMatchNotices(TransactionCase):
         )
 
     def test_matching_by_po_number_during_the_import_leaves_nothing_unread(self):
-        """quick_exec: the order is confirmed, matched by the job and only
-        then does the gateway post the inbound email and release the held
-        back confirmation notice. It must not be left unread."""
+        """The match job runs right after the confirmation notice is posted
+        and links the order by its PO number: the confirmation notice is
+        then cleared, so it is not left unread."""
         repair = self._repair()
-        before = self.env["edi.exchange.record"].search([]).ids
-        raw = RAW_EMAIL.format(
-            alias=ALIAS_EMAIL,
-            n=60,
-            subject=SUBJECT,
-            vendor_email=VENDOR_EMAIL,
-            shop_email=SHOP_EMAIL,
-            po_number=repair.name,
-        )
         PurchaseOrder = self.env.registry["purchase.order"]
         po_lines = [
             (
@@ -635,16 +619,12 @@ class TestMatchNotices(TransactionCase):
             mock.patch.object(PurchaseOrder, "with_delay", lambda order, **kw: order),
             mock.patch.object(PurchaseOrder, "_edi_confirm_and_notify", with_lines),
         ):
-            self.env["mail.thread"].message_process(None, raw)
-        exchange = self.env["edi.exchange.record"].search([("id", "not in", before)])
-        po = exchange.record
+            po = self._import_email(60, repair.name)
         self.assertEqual(self._parts(repair).created_purchase_line_ids, po.order_line)
-        self.assertFalse(exchange.edi_pending_notices)
         confirmation = self._notices(po).filtered(
             lambda m: "confirmed automatically" in m.body
         )
         self.assertEqual(len(confirmation), 1)
-        self.assertFalse(confirmation.edi_notice_outstanding)
         for user in (self.manager, self.manager2):
             self.assertFalse(self._unread_for(user, confirmation))
         # ... while the automatic link itself was announced, as information

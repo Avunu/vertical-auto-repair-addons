@@ -14,7 +14,8 @@
       flake = false;
     };
     avunu-edi-addons = {
-      url = "github:Avunu/edi-addons/18.0";
+      # purchase_llamaindex_import, unreleased: back to 18.0 once it is released.
+      url = "github:Avunu/edi-addons/3902a5f019905c79aae647835a8d85a53d102442";
       flake = false;
     };
     avunu-fleet-addons = {
