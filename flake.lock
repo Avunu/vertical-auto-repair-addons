@@ -32,17 +32,17 @@
     "avunu-edi-addons": {
       "flake": false,
       "locked": {
-        "lastModified": 1796136364,
-        "narHash": "sha256-Nes2YKvyEMOFXduzBR8CVUKFpmd7ViJwbWvLWYmhwKg=",
+        "lastModified": 1796138468,
+        "narHash": "sha256-W1QoKKJZ0AMr1ZXOm1wHJMSF9rjJ2k7xB55Oh3pJ4UY=",
         "owner": "Avunu",
         "repo": "edi-addons",
-        "rev": "3902a5f019905c79aae647835a8d85a53d102442",
+        "rev": "70258c93b05c28b71863a6ecdab2a841ca2e110f",
         "type": "github"
       },
       "original": {
         "owner": "Avunu",
         "repo": "edi-addons",
-        "rev": "3902a5f019905c79aae647835a8d85a53d102442",
+        "rev": "70258c93b05c28b71863a6ecdab2a841ca2e110f",
         "type": "github"
       }
     },
