@@ -227,21 +227,17 @@ class TestRepairPurchaseOrderMatch(TransactionCase):
         po = self._make_po()
         self.assertEqual(po._edi_reference(), f"{po.name} – NAPA Vendor")
 
-    def test_suggestion_links_purchase_order_and_original_email(self):
+    def _imported_by(self, po):
+        """The document import that created ``po``, as
+        llamaindex_document_import stores it."""
+        return self.env["llamaindex.document"].create(
+            {"source": "upload", "res_reference": f"purchase.order,{po.id}"}
+        )
+
+    def test_suggestion_links_purchase_order_and_original_document(self):
         repair = self._make_repair()
         po = self._make_po()
-        exchange_type = self.env["edi.exchange.type"].search([], limit=1)
-        # An exchange record's backend has to fit its type: the type's own backend
-        # if it has one, otherwise any backend of the type's backend type.
-        backend = exchange_type.backend_id or self.env["edi.backend"].search(
-            [("backend_type_id", "=", exchange_type.backend_type_id.id)], limit=1
-        )
-        if not (backend and exchange_type):
-            self.skipTest("No EDI backend/exchange type available")
-        exchange_record = self.env["edi.exchange.record"].create(
-            {"type_id": exchange_type.id, "backend_id": backend.id}
-        )
-        exchange_record._set_related_record(po)
+        document = self._imported_by(po)
 
         patcher, _client = self._patch_typesafe(choice=str(repair.id), confidence=0.85)
         with patcher:
@@ -249,16 +245,17 @@ class TestRepairPurchaseOrderMatch(TransactionCase):
 
         po_body = po.message_ids.sorted("id")[-1].body
         repair_body = repair.message_ids.sorted("id")[-1].body
-        email_marker = (
-            f'data-oe-model="edi.exchange.record" data-oe-id="{exchange_record.id}"'
+        document_marker = (
+            f'data-oe-model="llamaindex.document" data-oe-id="{document.id}"'
         )
         po_marker = f'data-oe-model="purchase.order" data-oe-id="{po.id}"'
-        self.assertIn(email_marker, po_body)
-        self.assertIn(email_marker, repair_body)
+        self.assertIn(document_marker, po_body)
+        self.assertIn(document_marker, repair_body)
+        self.assertIn("View original document", po_body)
         self.assertIn(po_marker, repair_body)
         self.assertNotIn(po_marker, po_body)
 
-    def test_suggestion_without_exchange_record_has_no_email_link(self):
+    def test_suggestion_without_import_has_no_document_link(self):
         repair = self._make_repair()
         po = self._make_po()
 
@@ -266,9 +263,9 @@ class TestRepairPurchaseOrderMatch(TransactionCase):
         with patcher:
             po._repair_auto_link_or_suggest()
 
-        self.assertNotIn("edi.exchange.record", po.message_ids.sorted("id")[-1].body)
+        self.assertNotIn("llamaindex.document", po.message_ids.sorted("id")[-1].body)
         self.assertNotIn(
-            "edi.exchange.record", repair.message_ids.sorted("id")[-1].body
+            "llamaindex.document", repair.message_ids.sorted("id")[-1].body
         )
 
     def test_confirm_token_is_specific_to_the_po_repair_pair(self):
@@ -692,28 +689,21 @@ class TestRepairPurchaseOrderMatch(TransactionCase):
         with self.assertRaises(UserError):
             repair.action_match_order()
 
-    def test_search_view_has_email_filter(self):
+    def test_search_view_has_imported_filter(self):
         search = self.env.ref(
             "repair_purchase_order_match.view_purchase_order_search_match_repair"
         )
         arch = self.env["purchase.order"].get_view(search.id, "search")["arch"]
         self.assertIn('name="imported_from_email"', arch)
-        self.assertIn("exchange_related_record_ids", arch)
-        exchange_type = self.env["edi.exchange.type"].search([], limit=1)
-        backend = exchange_type.backend_id or self.env["edi.backend"].search(
-            [("backend_type_id", "=", exchange_type.backend_type_id.id)], limit=1
-        )
+        self.assertIn("llamaindex_imported", arch)
         plain = self._confirmed_po()
+        imported = self._confirmed_po()
+        self._imported_by(imported)
         # The filter's domain must be searchable.
-        domain = [("exchange_related_record_ids", "!=", False)]
-        self.assertNotIn(plain, self.env["purchase.order"].search(domain))
-        if backend and exchange_type:
-            imported = self._confirmed_po()
-            record = self.env["edi.exchange.record"].create(
-                {"type_id": exchange_type.id, "backend_id": backend.id}
-            )
-            record._set_related_record(imported)
-            self.assertIn(imported, self.env["purchase.order"].search(domain))
+        found = self.env["purchase.order"].search(
+            [("id", "in", (plain | imported).ids), ("llamaindex_imported", "=", True)]
+        )
+        self.assertEqual(found, imported)
 
     def test_action_match_to_repair_links_posts_and_reloads(self):
         repair = self._make_repair()

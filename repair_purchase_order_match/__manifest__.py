@@ -20,12 +20,11 @@
     "depends": [
         # purchase.order._prepare_repair_move_vals, the actual linking logic
         "repair_purchase_order_parts",
-        # purchase.order._edi_confirm_and_notify (our trigger point) and
-        # _edi_notify_partners (who gets notified of a suggested match)
-        "edi_purchase_order_import",
-        # purchase.order.exchange_record_ids - the original email, linked
-        # from the suggestion
-        "edi_purchase_oca",
+        # purchase.order._edi_confirm_and_notify (our trigger point),
+        # _edi_notify_partners (who gets notified of a suggested match) and
+        # _llamaindex_document (the imported document, linked from the
+        # suggestion)
+        "purchase_llamaindex_import",
         # repair.order.vehicle_id / customer_concern - the match criteria
         "repair_fleet_vehicle",
         # muk_mcp.mixin / @mcp_tool

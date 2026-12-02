@@ -754,16 +754,17 @@ class PurchaseOrder(models.Model):
         )
 
     def _repair_match_email_link(self):
-        """A "View original email" paragraph linking to the exchange record
-        this purchase order was imported from (its stored email body), or
-        empty markup for a purchase order that wasn't imported by email.
+        """A "View original document" paragraph linking to the document
+        import this purchase order was created from (its file, and the email
+        that brought it), or empty markup for a purchase order that was not
+        imported.
         """
         self.ensure_one()
-        exchange_record = self.exchange_record_ids[:1]
-        if not exchange_record:
+        document = self._llamaindex_document()
+        if not document:
             return Markup("")
         return Markup("<p>{}</p>").format(
-            exchange_record._get_html_link(title=_("View original email"))
+            document._get_html_link(title=_("View original document"))
         )
 
     def _post_repair_match_suggestion(self, repair, confidence):
