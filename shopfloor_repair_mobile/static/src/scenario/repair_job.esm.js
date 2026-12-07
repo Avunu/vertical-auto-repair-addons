@@ -472,15 +472,36 @@ const RepairJob = extendComponent(ScenarioBaseMixinClass, {
                     if (!data) {
                         return;
                     }
-                    this.state_reset_data("services");
-                    this.state_set_data(
-                        {job: data.job, records: data.records, notes: data.notes},
-                        "services"
-                    );
+                    this._replace_state_data("services", {
+                        job: data.job,
+                        records: data.records,
+                        notes: data.notes,
+                    });
                 })
                 .catch(() => {
                     // Best effort: a failed fetch leaves the screen as it is.
                 });
+        },
+
+        // Replaces a state's stored data with what a fetch returned, without
+        // the `screen:reload` event `state_set_data` fires by default. The
+        // shop floor searchbar answers that event by taking the focus (and,
+        // on a phone, hiding the keyboard, as it sets `inputmode="none"`), so
+        // firing it from a poll pulled the technician out of the note they
+        // were typing or dictating every 20s. Assigning `this.state` is what
+        // `_reload_current_state` does apart from the event: it re-renders
+        // the screen with the new data.
+        /**
+         * @param {String} state_key
+         * @param {Object} data
+         * @returns {void}
+         */
+        _replace_state_data(state_key, data) {
+            this.state_reset_data(state_key);
+            this.state_set_data(data, state_key, false);
+            if (this.state_is(state_key)) {
+                this.state = this.state_get_data();
+            }
         },
 
         // Same client `refresh_shift_timer` (services/timer_store.esm.js)
@@ -523,8 +544,7 @@ const RepairJob = extendComponent(ScenarioBaseMixinClass, {
                         if (!data || !this.state_is("job_list")) {
                             return;
                         }
-                        this.state_reset_data("job_list");
-                        this.state_set_data({records: data.records}, "job_list");
+                        this._replace_state_data("job_list", {records: data.records});
                     }
                 )
                 .catch(() => {
