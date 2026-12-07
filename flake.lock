@@ -709,11 +709,11 @@
     "oca-server-auth": {
       "flake": false,
       "locked": {
-        "lastModified": 1795887980,
-        "narHash": "sha256-gyjMNNGtMUhNS2H/pKCVmc/YfhJtFkeQzGS8l/Lr+90=",
+        "lastModified": 1795889069,
+        "narHash": "sha256-/Aj9jcC1RBEc0Wpc6flQK2dxt4Np6I+QJsVUKfyQB9Q=",
         "owner": "OCA",
         "repo": "server-auth",
-        "rev": "1c2eb15e98a70f13638c6ea1a3ffa50896d927fd",
+        "rev": "1e64d4cfc41b3ac2ce39de5d61a87680b6126653",
         "type": "github"
       },
       "original": {
