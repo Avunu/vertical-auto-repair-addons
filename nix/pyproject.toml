@@ -30,19 +30,12 @@ dependencies = [
     "odoo-addon-repair_scheduled_date_calendar_view",
     "odoo-addon-resource_booking",
     "odoo-addon-hr_timesheet_sheet",
+    "odoo-addon-repair_stage",
     "odoo-addon-repair_order_template_service",
     "odoo-addon-shop_vehicle_catalog",
     "odoo-addon-l10n_us_gaap",
-    "odoo-addon-shopfloor_base",
-    "odoo-addon-jsonifier",
-    "odoo-addon-base_rest",
-    "odoo-addon-repair_timesheet",
-    "odoo-addon-repair_stage",
-    "odoo-addon-shopfloor_mobile_base",
-    "odoo-addon-shopfloor_mobile_base_auth_api_key",
-    "odoo-addon-shopfloor_mobile_base_auth_oauth",
-    "odoo-addon-shopfloor_mobile_camera_scan",
     "typesafe_sdk",
+    "pydantic",
     # <<< odoo-nix: install set <<<
 ]
 
@@ -573,11 +566,9 @@ packages = []
 "docopt" = ["setuptools"]
 "llamaindex-edi" = ["setuptools"]
 "odoo" = ["setuptools"]
-"odoo-addon-base-rest" = ["setuptools"]
 "odoo-addon-fleet-vehicle-inspection" = ["setuptools"]
 "odoo-addon-fleet-vehicle-inspection-template" = ["setuptools"]
 "odoo-addon-hr-timesheet-sheet" = ["setuptools"]
-"odoo-addon-jsonifier" = ["setuptools"]
 "odoo-addon-l10n-us-gaap" = ["setuptools"]
 "odoo-addon-llamaindex-document-import" = ["setuptools"]
 "odoo-addon-purchase-llamaindex-import" = ["setuptools"]
@@ -589,18 +580,11 @@ packages = []
 "odoo-addon-repair-service" = ["setuptools"]
 "odoo-addon-repair-service-so-sync" = ["setuptools"]
 "odoo-addon-repair-stage" = ["setuptools"]
-"odoo-addon-repair-timesheet" = ["setuptools"]
 "odoo-addon-repair-timesheet-time-control" = ["setuptools"]
 "odoo-addon-resource-booking" = ["setuptools"]
 "odoo-addon-shop-vehicle-catalog" = ["setuptools"]
 "odoo-addon-shop-vehicle-vin" = ["setuptools"]
-"odoo-addon-shopfloor-base" = ["setuptools"]
-"odoo-addon-shopfloor-mobile-base" = ["setuptools"]
-"odoo-addon-shopfloor-mobile-base-auth-api-key" = ["setuptools"]
-"odoo-addon-shopfloor-mobile-base-auth-oauth" = ["setuptools"]
-"odoo-addon-shopfloor-mobile-camera-scan" = ["setuptools"]
 "ofxparse" = ["setuptools"]
-"pyquerystring" = ["setuptools"]
 "python-ldap" = ["setuptools"]
 "rjsmin" = ["setuptools"]
 "vobject" = ["setuptools"]
