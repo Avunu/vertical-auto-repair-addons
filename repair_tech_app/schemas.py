@@ -67,8 +67,26 @@ class RunningTimer(Schema):
     started_at: AwareDatetime
 
 
+class TrayTimer(Schema):
+    """A timer in the technician's tray: the one running, or one paused."""
+
+    repair_id: int
+    service_id: int
+    job_name: str
+    """The order's reference, e.g. ``RO/00123``."""
+    job_label: str
+    service_name: str
+    running: bool
+    started_at: AwareDatetime | None
+    """When the running stretch started; ``None`` while paused."""
+    logged_hours: float
+    """The technician's time on the service so far, the running stretch not
+    included."""
+    estimated_hours: float
+
+
 class Shift(Schema):
-    """The technician's day: clocked in or not, and the job timer running."""
+    """The technician's day: clocked in or not, and their timers."""
 
     clocked_in: bool
     since: AwareDatetime | None
@@ -76,6 +94,9 @@ class Shift(Schema):
     hours_today: float
     """Everything clocked today, the open period up to now included."""
     running: RunningTimer | None
+    timers: list[TrayTimer]
+    """The timer tray: the running timer first, then the paused ones, the
+    latest first."""
 
 
 # -- jobs ---------------------------------------------------------------------
@@ -126,6 +147,8 @@ class Timer(Schema):
 
     running: bool
     started_at: AwareDatetime | None
+    paused: bool
+    """Not running, but in the technician's timer tray to resume."""
 
 
 class Service(Schema):

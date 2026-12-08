@@ -80,4 +80,17 @@
             name="domain_force"
         >[('inspection_id.company_id', 'in', company_ids + [False])]</field>
     </record>
+
+    <!--
+        The timer tray is personal: each user sees and changes their own.
+        Open to every internal user, not only Technicians: whoever may start a
+        timer from the app (a timesheet user, an admin trying it out) must be
+        able to read the tray, or the job screen itself fails to load.
+    -->
+    <record id="rule_timer_own" model="ir.rule">
+        <field name="name">Technician timer tray: own timers</field>
+        <field name="model_id" ref="model_repair_tech_timer" />
+        <field name="groups" eval="[Command.link(ref('base.group_user'))]" />
+        <field name="domain_force">[('user_id', '=', user.id)]</field>
+    </record>
 </odoo>

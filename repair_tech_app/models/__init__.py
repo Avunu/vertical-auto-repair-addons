@@ -1,4 +1,5 @@
 from . import repair_tech_app
+from . import repair_tech_timer
 from . import tech_jobs
 from . import tech_parts
 from . import tech_inspections

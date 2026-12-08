@@ -143,3 +143,130 @@ class TestTimers(TechCase):
         )
         self.assertAlmostEqual(brakes["my_hours"], 2.0)
         self.assertAlmostEqual(brakes["actual_hours"], 3.0)
+
+
+@tagged("post_install", "-at_install")
+class TestTimerTray(TechCase):
+    def tray(self):
+        return self.app.shift()["timers"]
+
+    def running(self):
+        return self.env["account.analytic.line"].search(
+            [("employee_id", "=", self.employee.id), ("unit_amount", "=", 0)]
+        )
+
+    def test_a_started_timer_is_in_the_tray(self):
+        self.app.timer_start(repair_id=self.repair.id, service_id=self.brakes.id)
+        (timer,) = self.tray()
+        self.assertEqual(timer["service_id"], self.brakes.id)
+        self.assertEqual(timer["job_name"], self.repair.name)
+        self.assertTrue(timer["running"])
+        self.assertTrue(timer["started_at"])
+
+    def test_pause_logs_the_time_and_keeps_it(self):
+        start = fields.Datetime.now() - timedelta(minutes=30)
+        with patch.object(type(self.app), "_now", lambda self: start):
+            self.app.timer_start(repair_id=self.repair.id, service_id=self.brakes.id)
+        job = self.app.timer_pause(repair_id=self.repair.id, service_id=self.brakes.id)
+        self.assertFalse(self.running())
+        brakes = next(s for s in job["services"] if s["id"] == self.brakes.id)
+        self.assertFalse(brakes["timer"]["running"])
+        self.assertTrue(brakes["timer"]["paused"])
+        (timer,) = self.tray()
+        self.assertFalse(timer["running"])
+        self.assertIsNone(timer["started_at"])
+        self.assertAlmostEqual(timer["logged_hours"], 0.5, places=1)
+
+    def test_switching_keeps_the_first_paused(self):
+        """Resuming one timer pauses the other: both stay in the tray, the
+        running one first."""
+        self.app.timer_start(repair_id=self.repair.id, service_id=self.brakes.id)
+        self.app.timer_start(repair_id=self.repair.id, service_id=self.diagnostics.id)
+        tray = self.tray()
+        self.assertEqual(
+            [(t["service_id"], t["running"]) for t in tray],
+            [(self.diagnostics.id, True), (self.brakes.id, False)],
+        )
+        self.app.timer_start(repair_id=self.repair.id, service_id=self.brakes.id)
+        self.assertEqual(
+            [(t["service_id"], t["running"]) for t in self.tray()],
+            [(self.brakes.id, True), (self.diagnostics.id, False)],
+        )
+
+    def test_pause_and_resume_at_once(self):
+        """A pause and a resume in the same second don't overlap."""
+        self.app.timer_start(repair_id=self.repair.id, service_id=self.brakes.id)
+        self.app.timer_pause(repair_id=self.repair.id, service_id=self.brakes.id)
+        self.app.timer_start(repair_id=self.repair.id, service_id=self.brakes.id)
+        self.app.timer_pause(repair_id=self.repair.id, service_id=self.brakes.id)
+        self.app.timer_start(repair_id=self.repair.id, service_id=self.brakes.id)
+        lines = self.env["account.analytic.line"].search(
+            [("repair_service_id", "=", self.brakes.id)], order="date_time"
+        )
+        self.assertEqual(len(lines), 3)
+        for earlier, later in zip(lines, lines[1:], strict=False):
+            self.assertLessEqual(earlier.date_time_end, later.date_time)
+
+    def test_stop_takes_it_out_of_the_tray(self):
+        self.app.timer_start(repair_id=self.repair.id, service_id=self.brakes.id)
+        self.app.timer_pause(repair_id=self.repair.id, service_id=self.brakes.id)
+        job = self.app.timer_stop(repair_id=self.repair.id, service_id=self.brakes.id)
+        self.assertEqual(self.tray(), [])
+        brakes = next(s for s in job["services"] if s["id"] == self.brakes.id)
+        self.assertFalse(brakes["timer"]["paused"])
+
+    def test_stop_running_takes_it_out_of_the_tray(self):
+        self.app.timer_start(repair_id=self.repair.id, service_id=self.brakes.id)
+        self.app.stop_running()
+        self.assertEqual(self.tray(), [])
+
+    def test_clocking_out_pauses(self):
+        self.app.timer_start(repair_id=self.repair.id, service_id=self.brakes.id)
+        self.app.clock_toggle()
+        (timer,) = self.tray()
+        self.assertFalse(timer["running"])
+
+    def test_finishing_the_job_clears_its_timers(self):
+        self.repair.action_repair_start()
+        self.app.timer_start(repair_id=self.repair.id, service_id=self.brakes.id)
+        self.app.timer_pause(repair_id=self.repair.id, service_id=self.brakes.id)
+        self.app.timer_start(repair_id=self.repair.id, service_id=self.diagnostics.id)
+        self.app.finish(repair_id=self.repair.id)
+        self.assertEqual(self.tray(), [])
+
+    def test_a_closed_job_drops_out(self):
+        self.app.timer_start(repair_id=self.repair.id, service_id=self.brakes.id)
+        self.app.timer_pause(repair_id=self.repair.id, service_id=self.brakes.id)
+        self.repair.action_repair_cancel()
+        self.assertEqual(self.tray(), [])
+
+    def test_the_tray_is_personal(self):
+        other = self._make_technician("Other Tech", "other.tech")
+        self.app.timer_start(repair_id=self.repair.id, service_id=self.brakes.id)
+        self.app.timer_pause(repair_id=self.repair.id, service_id=self.brakes.id)
+        theirs = self.env["repair.tech.app"].with_user(other)
+        self.assertEqual(theirs.shift()["timers"], [])
+        self.assertFalse(
+            self.env["repair.tech.timer"].with_user(other).search([]),
+            "another technician's tray is out of reach",
+        )
+
+    def test_open_to_any_internal_user(self):
+        """Not only Technicians: an internal user trying the app (an admin,
+        a timesheet user) reads their own tray rather than failing the
+        screen."""
+        user = (
+            self.env["res.users"]
+            .with_context(no_reset_password=True)
+            .create(
+                {
+                    "name": "Plain User",
+                    "login": "plain.user",
+                    "groups_id": [(6, 0, [self.env.ref("base.group_user").id])],
+                }
+            )
+        )
+        Timer = self.env["repair.tech.timer"].with_user(user)
+        self.assertFalse(Timer.search([]))
+        Timer.create({"repair_service_id": self.brakes.sudo().id})
+        self.assertEqual(len(Timer.search([])), 1)
