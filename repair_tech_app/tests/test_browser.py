@@ -147,26 +147,54 @@ class TestTechAppInChrome(HttpCase):
             """.replace("JOB", str(self.repair.id)),
         )
 
-    def test_timer_start_and_stop_from_the_header(self):
+    def test_timer_start_and_stop_from_the_tray(self):
         self.run_app(
             f"/jobs/{self.repair.id}",
             """
             await until(() => seen("Chrome Brake Job"), "the service");
             await tap("Start", row("Chrome Brake Job"));
-            const header = () => document.querySelector("[data-running-timer]");
-            await until(header, "the running timer in the header");
+            const tray = () => document.querySelector("[data-running-timer]");
+            await until(tray, "the running timer in the tray");
             await until(
                 () => control("Stop", row("Chrome Brake Job")), "the service's Stop");
             await tap("Stop timer");
-            await until(() => !header(), "the timer gone from the header");
+            await until(() => !tray(), "the timer gone from the tray");
             """,
         )
+        self.assertFalse(self.env["repair.tech.timer"].search([]), "out of the tray")
         self.assertFalse(self.running_lines())
         line = self.env["account.analytic.line"].search(
             [("repair_service_id", "=", self.service.id)]
         )
         self.assertEqual(len(line), 1)
         self.assertEqual(self.employee.attendance_state, "checked_in", "clocked in")
+
+    def test_pause_note_and_resume_from_the_tray(self):
+        self.run_app(
+            f"/jobs/{self.repair.id}",
+            """
+            await until(() => seen("Chrome Brake Job"), "the service");
+            await tap("Start", row("Chrome Brake Job"));
+            const running = () => document.querySelector("[data-running-timer]");
+            await until(running, "the running timer in the tray");
+            await tap("Pause timer");
+            await until(() => !running(), "the timer paused");
+            const resume = () => control("Resume", row("Chrome Brake Job"));
+            await until(resume, "the service's Resume");
+            await tap("Timers");
+            await tap("Note");
+            await type("Note on", "Rotors are scored");
+            await tap("Send note");
+            await until(() => seen("Note added"), "the note sent");
+            await tap("Resume");
+            await until(running, "the timer running again");
+            """,
+        )
+        self.assertEqual(len(self.running_lines()), 1)
+        self.assertEqual(
+            self.env["repair.tech.timer"].search([]).repair_service_id, self.service
+        )
+        self.assertIn("Rotors are scored", self.repair.internal_notes)
 
     def test_parts_used_and_undone(self):
         self.run_app(

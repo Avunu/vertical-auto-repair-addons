@@ -49,6 +49,7 @@ export interface RepairTechAppMethods {
   split_timesheet: SplitTimesheetMethod;
   start_repair: StartRepairMethod;
   stop_running: StopRunningMethod;
+  timer_pause: TimerPauseMethod;
   timer_start: TimerStartMethod;
   timer_stop: TimerStopMethod;
   timesheet: TimesheetMethod;
@@ -214,6 +215,10 @@ export interface Service {
  * via the `definition` "Timer".
  */
 export interface Timer {
+  /**
+   * Not running, but in the technician's timer tray to resume.
+   */
+  paused: boolean;
   running: boolean;
   started_at: IsoDateTime | null;
 }
@@ -550,7 +555,7 @@ export interface ClockToggleMethod {
  */
 export interface ClockToggleParams {}
 /**
- * The technician's day: clocked in or not, and the job timer running.
+ * The technician's day: clocked in or not, and their timers.
  *
  * This interface was referenced by `RepairTechApp`'s JSON-Schema
  * via the `definition` "Shift".
@@ -566,6 +571,11 @@ export interface Shift {
    * When the current clock-in started.
    */
   since: IsoDateTime | null;
+  /**
+   * The timer tray: the running timer first, then the paused ones, the
+   * latest first.
+   */
+  timers: TrayTimer[];
 }
 /**
  * The one work timer the technician has running, wherever it is.
@@ -579,6 +589,33 @@ export interface RunningTimer {
   service_id: number;
   service_name: string;
   started_at: IsoDateTime;
+}
+/**
+ * A timer in the technician's tray: the one running, or one paused.
+ *
+ * This interface was referenced by `RepairTechApp`'s JSON-Schema
+ * via the `definition` "TrayTimer".
+ */
+export interface TrayTimer {
+  estimated_hours: number;
+  job_label: string;
+  /**
+   * The order's reference, e.g. ``RO/00123``.
+   */
+  job_name: string;
+  /**
+   * The technician's time on the service so far, the running stretch not
+   * included.
+   */
+  logged_hours: number;
+  repair_id: number;
+  running: boolean;
+  service_id: number;
+  service_name: string;
+  /**
+   * When the running stretch started; ``None`` while paused.
+   */
+  started_at: IsoDateTime | null;
 }
 /**
  * Complete the inspection (OCA's ``button_confirm``). Every item needs
@@ -1087,7 +1124,8 @@ export interface StartRepairParams {
 }
 /**
  * Stop whatever timer the technician has running, from anywhere in
- * the app. The job it ran on, or ``None`` if nothing was running.
+ * the app; it leaves the tray. The job it ran on, or ``None`` if nothing
+ * was running.
  *
  * This interface was referenced by `RepairTechApp`'s JSON-Schema
  * via the `definition` "StopRunningMethod".
@@ -1102,8 +1140,28 @@ export interface StopRunningMethod {
  */
 export interface StopRunningParams {}
 /**
- * Start timing a service. A timer running anywhere else stops at the
- * same instant, and the first timer of the day clocks the technician in.
+ * Pause a service's timer: its time so far is logged, and it stays in
+ * the tray to resume. Pausing a paused timer does nothing.
+ *
+ * This interface was referenced by `RepairTechApp`'s JSON-Schema
+ * via the `definition` "TimerPauseMethod".
+ */
+export interface TimerPauseMethod {
+  params: TimerPauseParams;
+  result: JobDetail;
+}
+/**
+ * This interface was referenced by `RepairTechApp`'s JSON-Schema
+ * via the `definition` "TimerPauseParams".
+ */
+export interface TimerPauseParams {
+  repair_id: number;
+  service_id: number;
+}
+/**
+ * Start timing a service, or resume it from the tray. A timer running
+ * anywhere else stops at the same instant and stays in the tray, paused;
+ * the first timer of the day clocks the technician in.
  *
  * This interface was referenced by `RepairTechApp`'s JSON-Schema
  * via the `definition` "TimerStartMethod".
@@ -1138,8 +1196,8 @@ export interface TimerStarted {
   stopped: RunningTimer | null;
 }
 /**
- * Stop timing a service. Stopping a timer that isn't running does
- * nothing.
+ * Stop timing a service: its time is logged and it leaves the tray.
+ * Stopping a paused timer only takes it out of the tray.
  *
  * This interface was referenced by `RepairTechApp`'s JSON-Schema
  * via the `definition` "TimerStopMethod".

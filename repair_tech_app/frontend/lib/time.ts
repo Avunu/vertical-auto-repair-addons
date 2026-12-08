@@ -79,3 +79,9 @@ export function formatDay(day: string, locale?: string): string {
 export function hoursBetween(start: IsoDateTime, end: IsoDateTime): number {
   return (epochMs(end) - epochMs(start)) / 3_600_000;
 }
+
+/** Decimal hours as a stopwatch reads, h:mm:ss: 1.5 -> "1:30:00". */
+export function formatClock(hours: number): string {
+  const seconds = Math.max(Math.round(hours * 3600), 0);
+  return `${Math.floor(seconds / 3600)}:${pad(Math.floor(seconds / 60) % 60)}:${pad(seconds % 60)}`;
+}

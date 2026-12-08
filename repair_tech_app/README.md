@@ -14,19 +14,22 @@ of the same app. Installing it over them takes their data along and uninstalls t
 | Screen          | What's on it                                                                                                                                                                                                                                                                                            |
 | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | My Jobs         | Their own jobs, then those they can pick up: shared through an appointment type they are bookable for, or nobody's yet. Filter by plate, VIN, unit number, customer or work order; scan a work order, plate or VIN to open its job.                                                                     |
-| Job             | The customer's concern, each accepted service with a Start/Stop timer and the hours logged (theirs, everyone's, the estimate), notes, the vehicle. Start Repair and Finish.                                                                                                                             |
+| Job             | The customer's concern, each accepted service with a Start/Pause/Stop timer and the hours logged (theirs, everyone's, the estimate), notes, the vehicle. Start Repair and Finish.                                                                                                                       |
 | Parts           | What the estimate expects and what has gone in: one tap for "used all", a decimal quantity with its lot or serial for the rest, Undo. Scan a part to find it on the job.                                                                                                                                |
 | Catalog         | Search by name, part number or barcode, filter by category, add a part to the job (and mark it used). It reaches the customer's quote, flagged as added by the technician, with a note on the order for the service advisor.                                                                            |
 | Inspections     | The job's inspections; start one from a checklist at the odometer reading.                                                                                                                                                                                                                              |
 | Checklist, item | Items by category with their grades. Grading an item: measurements (out-of-spec flagged), the grade in the colours of the customer's report, conditions and recommended actions (the item's usual ones first), a note, photos. Saving moves on to the next ungraded item; complete once all are graded. |
 | Timesheets      | Their job time by day beside the clocked time. Correct an entry's times or job, move part of it to another job, cut a break out of it, move or remove a break, correct a clock-in.                                                                                                                      |
 
-Always in the header: the running timer (with Stop, from any screen), Clock in/out with
-today's hours, and Scan.
+Always in the header: Clock in/out with today's hours, and Scan. Along the bottom of
+every screen, while they have timers open, the timer tray: the running timer with Pause
+and Stop, and a sheet with every open timer as a card, to pause, resume (switching from
+the one running), stop, open its job, or send the job a note without leaving the screen.
+A paused timer has its time logged and waits in the tray; Stop logs it and takes it out.
 
 The rules are the shop's, not the app's: one running timer per technician (starting
-another stops the first at the same instant), the first timer of the day clocks them in,
-clocking out stops the timer, a draft job can be diagnosed but not started, no two
+another pauses the first at the same instant), the first timer of the day clocks them
+in, clocking out pauses the timer, a draft job can be diagnosed but not started, no two
 timesheet entries of one technician overlap.
 
 ## Setup

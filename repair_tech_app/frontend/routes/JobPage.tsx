@@ -20,7 +20,7 @@ import {TextArea} from "@astryxdesign/core/TextArea";
 import {Timer} from "@astryxdesign/core/Timer";
 import {VStack} from "@astryxdesign/core/VStack";
 import {Grid} from "@astryxdesign/core/Grid";
-import {PlayIcon} from "@heroicons/react/24/solid";
+import {PauseIcon, PlayIcon} from "@heroicons/react/24/solid";
 import * as stylex from "@stylexjs/stylex";
 import {useSuspenseQuery} from "@tanstack/react-query";
 import {getRouteApi} from "@tanstack/react-router";
@@ -123,7 +123,7 @@ function Services({job, onChange}: {job: JobDetail; onChange: (job: JobDetail) =
             const service = result.job.services.find((s) => s.id === params.service_id);
             const parts = [`Started ${service?.name ?? "the timer"}.`];
             if (result.stopped) {
-                parts.push(`Stopped ${result.stopped.service_name} on ${result.stopped.job_label}.`);
+                parts.push(`Paused ${result.stopped.service_name} on ${result.stopped.job_label}.`);
             }
             if (result.clocked_in) {
                 parts.push("You're clocked in for the day; clock out when you leave.");
@@ -131,8 +131,22 @@ function Services({job, onChange}: {job: JobDetail; onChange: (job: JobDetail) =
             notify.done(parts.join(" "));
         },
     });
+    const pause = useFacadeMutation("timer_pause", {onSuccess: (result) => onChange(result)});
     const stop = useFacadeMutation("timer_stop", {onSuccess: (result) => onChange(result)});
-    const busy = start.isPending || stop.isPending ? (start.variables ?? stop.variables)?.service_id : undefined;
+    const pending = [start, pause, stop].find((mutation) => mutation.isPending);
+    const busy = pending?.variables?.service_id;
+    const params = (service: Service) => ({repair_id: job.id, service_id: service.id});
+    const stopButton = (service: Service) => (
+        <Button
+            label="Stop"
+            variant="destructive"
+            size="lg"
+            icon={<Icon icon="stop" />}
+            isLoading={pending === stop && busy === service.id}
+            isDisabled={busy !== undefined}
+            onClick={() => stop.mutate(params(service), {onError: notify.failed})}
+        />
+    );
 
     if (job.services.length === 0) {
         return (
@@ -164,24 +178,30 @@ function Services({job, onChange}: {job: JobDetail; onChange: (job: JobDetail) =
                                 <HStack gap={3} vAlign="center">
                                     <Timer startTime={epochMs(service.timer.started_at)} format="clock" type="large" color="primary" />
                                     <Button
-                                        label="Stop"
-                                        variant="destructive"
+                                        label="Pause"
+                                        variant="secondary"
                                         size="lg"
-                                        icon={<Icon icon="stop" />}
-                                        isLoading={busy === service.id}
-                                        onClick={() => stop.mutate({repair_id: job.id, service_id: service.id}, {onError: notify.failed})}
+                                        icon={<Icon icon={PauseIcon} />}
+                                        isLoading={pending === pause && busy === service.id}
+                                        isDisabled={busy !== undefined}
+                                        onClick={() => pause.mutate(params(service), {onError: notify.failed})}
                                     />
+                                    {stopButton(service)}
                                 </HStack>
                             ) : (
-                                <Button
-                                    label="Start"
-                                    variant="primary"
-                                    size="lg"
-                                    icon={<Icon icon={PlayIcon} />}
-                                    isLoading={busy === service.id}
-                                    isDisabled={busy !== undefined}
-                                    onClick={() => start.mutate({repair_id: job.id, service_id: service.id}, {onError: notify.failed})}
-                                />
+                                <HStack gap={3} vAlign="center">
+                                    {service.timer.paused ? <Badge label="Paused" variant="neutral" /> : null}
+                                    <Button
+                                        label={service.timer.paused ? "Resume" : "Start"}
+                                        variant="primary"
+                                        size="lg"
+                                        icon={<Icon icon={PlayIcon} />}
+                                        isLoading={pending === start && busy === service.id}
+                                        isDisabled={busy !== undefined}
+                                        onClick={() => start.mutate(params(service), {onError: notify.failed})}
+                                    />
+                                    {service.timer.paused ? stopButton(service) : null}
+                                </HStack>
                             )
                         }
                     />

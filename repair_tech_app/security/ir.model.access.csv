@@ -10,3 +10,4 @@ shop_technician_template_line,Shop technician: checklist template lines,fleet_ve
 shop_technician_category,Shop technician: checklist categories,shop_inspection.model_shop_inspection_category,group_shop_technician,1,0,0,0
 shop_technician_condition,Shop technician: conditions,shop_inspection.model_shop_inspection_condition,group_shop_technician,1,0,0,0
 shop_technician_action,Shop technician: recommended actions,shop_inspection.model_shop_inspection_action,group_shop_technician,1,0,0,0
+repair_tech_timer_user,Internal users: own timer tray,model_repair_tech_timer,base.group_user,1,1,1,1

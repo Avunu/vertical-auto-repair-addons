@@ -25,8 +25,9 @@ from ..schemas import (
     TechSession,
     Timer,
     TimerStarted,
+    TrayTimer,
 )
-from .repair_tech_app import _ref, _service_name, plaintext
+from .repair_tech_app import _job_label, _ref, _service_name, plaintext
 
 _logger = logging.getLogger(__name__)
 
@@ -84,7 +85,13 @@ class RepairTechApp(models.AbstractModel):
         employee = self.env.user.employee_id
         running = self._running_timer(self._running_lines())
         if not employee:
-            return Shift(clocked_in=False, since=None, hours_today=0.0, running=running)
+            return Shift(
+                clocked_in=False,
+                since=None,
+                hours_today=0.0,
+                running=running,
+                timers=self._tray(),
+            )
         # attendance_state and hr.attendance are HR-officer fields; a
         # technician reads only their own employee's, here.
         employee = employee.sudo()
@@ -113,6 +120,7 @@ class RepairTechApp(models.AbstractModel):
             since=aware(employee.last_check_in) if clocked_in else None,
             hours_today=max(seconds, 0) / 3600,
             running=running,
+            timers=self._tray(),
         )
 
     def _today_bounds(self):
@@ -199,9 +207,9 @@ class RepairTechApp(models.AbstractModel):
             raise UserError(_("The office closes jobs in this shop."))
         if repair.state != "under_repair":
             raise UserError(_("Only a job under repair can be finished."))
-        running = self._running_lines(repair)
-        if running:
-            running.button_end_work()
+        self._stop_lines(self._running_lines(repair))
+        # The work is done: nothing on it is left to resume.
+        self._close_timers(repair.repair_service_ids)
         # repair_service_workflow turns action_repair_end into a "Finalize
         # Repair" wizard for the office; the app can't show it, so skip it.
         repair.with_context(skip_service_finalize_wizard=True).action_repair_end()
@@ -213,14 +221,16 @@ class RepairTechApp(models.AbstractModel):
 
     @facade
     def timer_start(self, repair_id: int, service_id: int) -> TimerStarted:
-        """Start timing a service. A timer running anywhere else stops at the
-        same instant, and the first timer of the day clocks the technician in."""
+        """Start timing a service, or resume it from the tray. A timer running
+        anywhere else stops at the same instant and stays in the tray, paused;
+        the first timer of the day clocks the technician in."""
         repair = self._get_job(repair_id)
         service = self._get_service(repair, service_id)
         employee = self._employee()
         if not repair._timesheet_default_project():
             raise UserError(_("No timesheet project is set for repairs (Settings)."))
         if self._running_lines(repair, service):
+            self._open_timer(service)
             return TimerStarted(
                 job=self._job_detail(repair), clocked_in=False, stopped=None
             )
@@ -230,12 +240,14 @@ class RepairTechApp(models.AbstractModel):
         # second. Whole, because Odoo stores no microseconds on the new line;
         # next, so a timer started a moment ago still stops with a duration
         # above zero (zero is what marks a timer as running).
-        start = self._now()
+        start = self._next_start(employee)
         running = self._running_lines()
         stopped = self._running_timer(running)
         if running:
-            start += timedelta(seconds=1)
-            running.with_context(stop_dt=start).button_end_work()
+            start = max([start, *running.mapped("date_time")]) + timedelta(seconds=1)
+            self._stop_lines(running, start)
+            # Switched away from, not finished: it stays one tap away.
+            self._open_timer(running.repair_service_id, touch=False)
         clocked_in = self._clock_in(employee)
         self.env["account.analytic.line"].create(
             {
@@ -252,31 +264,160 @@ class RepairTechApp(models.AbstractModel):
                 "unit_amount": 0.0,
             }
         )
+        self._open_timer(service)
         return TimerStarted(
             job=self._job_detail(repair), clocked_in=clocked_in, stopped=stopped
         )
 
     @facade
-    def timer_stop(self, repair_id: int, service_id: int) -> JobDetail:
-        """Stop timing a service. Stopping a timer that isn't running does
-        nothing."""
+    def timer_pause(self, repair_id: int, service_id: int) -> JobDetail:
+        """Pause a service's timer: its time so far is logged, and it stays in
+        the tray to resume. Pausing a paused timer does nothing."""
         repair = self._get_job(repair_id)
         service = self._get_service(repair, service_id)
-        running = self._running_lines(repair, service)
-        if running:
-            running.button_end_work()
+        self._stop_lines(self._running_lines(repair, service))
+        self._open_timer(service)
+        return self._job_detail(repair)
+
+    @facade
+    def timer_stop(self, repair_id: int, service_id: int) -> JobDetail:
+        """Stop timing a service: its time is logged and it leaves the tray.
+        Stopping a paused timer only takes it out of the tray."""
+        repair = self._get_job(repair_id)
+        # Not _get_service: a service the office has since un-accepted can
+        # still be taken out of the tray.
+        service = repair.repair_service_ids.filtered(lambda s: s.id == service_id)
+        if not service:
+            raise UserError(_("That service isn't on this job."))
+        self._stop_lines(self._running_lines(repair, service))
+        self._close_timers(service)
         return self._job_detail(repair)
 
     @facade
     def stop_running(self) -> JobDetail | None:
         """Stop whatever timer the technician has running, from anywhere in
-        the app. The job it ran on, or ``None`` if nothing was running."""
+        the app; it leaves the tray. The job it ran on, or ``None`` if nothing
+        was running."""
         running = self._running_lines()
         if not running:
             return None
         repair = running[:1].repair_order_id
-        running.button_end_work()
+        services = running.repair_service_id
+        self._stop_lines(running)
+        self._close_timers(services)
         return self._job_detail(repair) if repair else None
+
+    # ------------------------------------------------------------------
+    # The timer tray
+    # ------------------------------------------------------------------
+
+    def _tray_records(self, services=None):
+        domain = [("user_id", "=", self.env.uid)]
+        if services is not None:
+            domain.append(("repair_service_id", "in", services.ids))
+        return self.env["repair.tech.timer"].search(domain)
+
+    def _open_timer(self, services, touch=True):
+        """Put services in the tray; ``touch`` moves them to its top."""
+        open_ = self._tray_records(services)
+        if touch and open_:
+            open_.last_active = self._now()
+        missing = services - open_.repair_service_id
+        if missing:
+            self.env["repair.tech.timer"].create(
+                [
+                    {"repair_service_id": service.id, "last_active": self._now()}
+                    for service in missing
+                ]
+            )
+
+    def _close_timers(self, services):
+        self._tray_records(services).unlink()
+
+    def _tray(self):
+        """The tray: the running timer first, then the paused ones.
+
+        A running timer shows whether or not it was opened from the app (a
+        line started in the back office runs all the same). A paused one
+        drops out once its job is closed or its service no longer accepted:
+        there is nothing left to resume.
+        """
+        running = self._running_lines()
+        services = running.repair_service_id | self._tray_records().repair_service_id
+        employee = self.env.user.employee_id
+        timers = []
+        for service in services:
+            line = running.filtered(
+                lambda line, s=service: line.repair_service_id == s
+            )[:1]
+            repair = service.repair_id
+            if not line and (
+                not service.accepted or repair.state in ("done", "cancel")
+            ):
+                continue
+            timers.append(
+                TrayTimer(
+                    repair_id=repair.id,
+                    service_id=service.id,
+                    job_name=repair.name,
+                    job_label=_job_label(repair),
+                    service_name=_service_name(service),
+                    running=bool(line),
+                    started_at=aware(line.date_time) if line else None,
+                    logged_hours=self._my_hours(service, employee),
+                    estimated_hours=service.estimated_time,
+                )
+            )
+        return timers
+
+    def _my_hours(self, service, employee):
+        """The employee's logged time on a service; a running line counts
+        nothing until it stops."""
+        if not employee:
+            return 0.0
+        return sum(
+            service.analytic_line_ids.filtered(
+                lambda line: line.employee_id == employee
+            ).mapped("unit_amount")
+        )
+
+    def _next_start(self, employee):
+        """When a new timer starts: now, on a whole second (Odoo stores no
+        microseconds), but never before the technician's last stretch ended.
+
+        Pausing one timer and resuming another in the same second, or
+        switching twice in one, would otherwise start the new line inside the
+        last one, which the no-overlap rule refuses. An end is rounded up: the
+        time control stores a duration in hours, which need not land on a
+        whole second, and a clock-out stops a timer with microseconds.
+        """
+        start = self._now()
+        recent = self.env["account.analytic.line"].search(
+            [
+                ("employee_id", "=", employee.id),
+                ("repair_order_id", "!=", False),
+                ("date_time", ">", start - timedelta(days=1)),
+                ("unit_amount", ">", 0),
+            ]
+        )
+        for line in recent:
+            end = line.date_time_end
+            if not end:
+                continue
+            if end.microsecond:
+                end = end.replace(microsecond=0) + timedelta(seconds=1)
+            start = max(start, end)
+        return start
+
+    def _stop_lines(self, lines, at=None):
+        """Stop running timer lines on a whole second, never at or before one
+        started: a quick switch can start a line a second ahead of the clock,
+        and a zero duration would read as still running."""
+        at = at or self._now()
+        for line in lines:
+            line.with_context(
+                stop_dt=max(at, line.date_time + timedelta(seconds=1))
+            ).button_end_work()
 
     def _clock_in(self, employee):
         """Working on a job means being at work: clock in if not already.
@@ -341,24 +482,23 @@ class RepairTechApp(models.AbstractModel):
     def _job_detail(self, repair):
         running = self._running_lines(repair)
         employee = self.env.user.employee_id
+        paused = self._tray_records(repair.repair_service_ids).repair_service_id
         services = []
         for service in repair.repair_service_ids.filtered("accepted"):
             line = running.filtered(
                 lambda line, s=service: line.repair_service_id == s
             )[:1]
-            mine = service.analytic_line_ids.filtered(
-                lambda line: employee and line.employee_id == employee
-            )
             services.append(
                 Service(
                     id=service.id,
                     name=_service_name(service),
                     estimated_hours=service.estimated_time,
                     actual_hours=service.actual_time,
-                    my_hours=sum(mine.mapped("unit_amount")),
+                    my_hours=self._my_hours(service, employee),
                     timer=Timer(
                         running=bool(line),
                         started_at=aware(line.date_time) if line else None,
+                        paused=not line and service in paused,
                     ),
                 )
             )

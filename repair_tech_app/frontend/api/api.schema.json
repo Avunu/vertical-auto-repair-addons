@@ -2144,6 +2144,9 @@
         "stop_running": {
           "$ref": "#/$defs/StopRunningMethod"
         },
+        "timer_pause": {
+          "$ref": "#/$defs/TimerPauseMethod"
+        },
         "timer_start": {
           "$ref": "#/$defs/TimerStartMethod"
         },
@@ -2204,6 +2207,7 @@
         "split_timesheet",
         "start_repair",
         "stop_running",
+        "timer_pause",
         "timer_start",
         "timer_stop",
         "timesheet",
@@ -2546,7 +2550,7 @@
     },
     "Shift": {
       "additionalProperties": false,
-      "description": "The technician's day: clocked in or not, and the job timer running.",
+      "description": "The technician's day: clocked in or not, and their timers.",
       "properties": {
         "clocked_in": {
           "title": "Clocked In",
@@ -2579,13 +2583,22 @@
           ],
           "description": "When the current clock-in started.",
           "title": "Since"
+        },
+        "timers": {
+          "description": "The timer tray: the running timer first, then the paused ones, the\nlatest first.",
+          "items": {
+            "$ref": "#/$defs/TrayTimer"
+          },
+          "title": "Timers",
+          "type": "array"
         }
       },
       "required": [
         "clocked_in",
         "since",
         "hours_today",
-        "running"
+        "running",
+        "timers"
       ],
       "title": "Shift",
       "type": "object"
@@ -2705,7 +2718,7 @@
       "type": "object"
     },
     "StopRunningMethod": {
-      "description": "Stop whatever timer the technician has running, from anywhere in\nthe app. The job it ran on, or ``None`` if nothing was running.",
+      "description": "Stop whatever timer the technician has running, from anywhere in\nthe app; it leaves the tray. The job it ran on, or ``None`` if nothing\nwas running.",
       "properties": {
         "params": {
           "$ref": "#/$defs/StopRunningParams"
@@ -2795,6 +2808,11 @@
       "additionalProperties": false,
       "description": "The current user's timer on one service.",
       "properties": {
+        "paused": {
+          "description": "Not running, but in the technician's timer tray to resume.",
+          "title": "Paused",
+          "type": "boolean"
+        },
         "running": {
           "title": "Running",
           "type": "boolean"
@@ -2814,13 +2832,50 @@
       },
       "required": [
         "running",
-        "started_at"
+        "started_at",
+        "paused"
       ],
       "title": "Timer",
       "type": "object"
     },
+    "TimerPauseMethod": {
+      "description": "Pause a service's timer: its time so far is logged, and it stays in\nthe tray to resume. Pausing a paused timer does nothing.",
+      "properties": {
+        "params": {
+          "$ref": "#/$defs/TimerPauseParams"
+        },
+        "result": {
+          "$ref": "#/$defs/JobDetail"
+        }
+      },
+      "required": [
+        "params",
+        "result"
+      ],
+      "title": "TimerPauseMethod",
+      "type": "object"
+    },
+    "TimerPauseParams": {
+      "additionalProperties": false,
+      "properties": {
+        "repair_id": {
+          "title": "Repair Id",
+          "type": "integer"
+        },
+        "service_id": {
+          "title": "Service Id",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "repair_id",
+        "service_id"
+      ],
+      "title": "TimerPauseParams",
+      "type": "object"
+    },
     "TimerStartMethod": {
-      "description": "Start timing a service. A timer running anywhere else stops at the\nsame instant, and the first timer of the day clocks the technician in.",
+      "description": "Start timing a service, or resume it from the tray. A timer running\nanywhere else stops at the same instant and stays in the tray, paused;\nthe first timer of the day clocks the technician in.",
       "properties": {
         "params": {
           "$ref": "#/$defs/TimerStartParams"
@@ -2888,7 +2943,7 @@
       "type": "object"
     },
     "TimerStopMethod": {
-      "description": "Stop timing a service. Stopping a timer that isn't running does\nnothing.",
+      "description": "Stop timing a service: its time is logged and it leaves the tray.\nStopping a paused timer only takes it out of the tray.",
       "properties": {
         "params": {
           "$ref": "#/$defs/TimerStopParams"
@@ -3151,6 +3206,72 @@
         }
       },
       "title": "TimesheetsParams",
+      "type": "object"
+    },
+    "TrayTimer": {
+      "additionalProperties": false,
+      "description": "A timer in the technician's tray: the one running, or one paused.",
+      "properties": {
+        "estimated_hours": {
+          "title": "Estimated Hours",
+          "type": "number"
+        },
+        "job_label": {
+          "title": "Job Label",
+          "type": "string"
+        },
+        "job_name": {
+          "description": "The order's reference, e.g. ``RO/00123``.",
+          "title": "Job Name",
+          "type": "string"
+        },
+        "logged_hours": {
+          "description": "The technician's time on the service so far, the running stretch not\nincluded.",
+          "title": "Logged Hours",
+          "type": "number"
+        },
+        "repair_id": {
+          "title": "Repair Id",
+          "type": "integer"
+        },
+        "running": {
+          "title": "Running",
+          "type": "boolean"
+        },
+        "service_id": {
+          "title": "Service Id",
+          "type": "integer"
+        },
+        "service_name": {
+          "title": "Service Name",
+          "type": "string"
+        },
+        "started_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "When the running stretch started; ``None`` while paused.",
+          "title": "Started At"
+        }
+      },
+      "required": [
+        "repair_id",
+        "service_id",
+        "job_name",
+        "job_label",
+        "service_name",
+        "running",
+        "started_at",
+        "logged_hours",
+        "estimated_hours"
+      ],
+      "title": "TrayTimer",
       "type": "object"
     },
     "UpdateAttendanceMethod": {

@@ -2,6 +2,7 @@ import {describe, expect, it} from "vitest";
 import type {IsoDateTime} from "../api/api";
 import {
   epochMs,
+  formatClock,
   formatHours,
   fromLocalInput,
   hoursBetween,
@@ -15,6 +16,13 @@ describe("time", () => {
     expect(formatHours(1.25)).toBe("1:15");
     expect(formatHours(7.999)).toBe("8:00");
     expect(formatHours(-0.5)).toBe("-0:30");
+  });
+
+  it("formats decimal hours as a stopwatch, h:mm:ss", () => {
+    expect(formatClock(0)).toBe("0:00:00");
+    expect(formatClock(1.5)).toBe("1:30:00");
+    expect(formatClock(10 / 3600)).toBe("0:00:10");
+    expect(formatClock(-1)).toBe("0:00:00");
   });
 
   it("round-trips the picker's wall clock through an instant", () => {
