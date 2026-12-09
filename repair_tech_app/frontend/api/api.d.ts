@@ -61,15 +61,14 @@ export interface RepairTechAppMethods {
   use_all: UseAllMethod;
 }
 /**
- * Cut a break out of the middle of an entry.
+ * Take a break out of the day: ``start``-``end`` comes off every job
+ * entry and every clocked period it touches.
  *
- * The entry is split around the gap, and so is the clocked period that
- * holds the break (clocked out at its start, back in at its end), so the
- * break comes off the day's clocked total too. When nothing is clocked
- * over the entry (a day entered by hand), only the job time splits. When
- * the entry is clocked but no single period holds the break, it is
- * refused: splitting the job time alone would leave the two disagreeing
- * about the same hours.
+ * A period or entry the break sits inside is split around it (the clock
+ * is out at the break's start and back in at its end); one it overlaps
+ * at an edge is trimmed; one it covers entirely is removed. A running
+ * timer in the way is refused: stop it first. Nothing to take the break
+ * from is refused too, rather than reported as done.
  *
  * This interface was referenced by `RepairTechApp`'s JSON-Schema
  * via the `definition` "AddBreakMethod".
@@ -84,7 +83,6 @@ export interface AddBreakMethod {
  */
 export interface AddBreakParams {
   end: IsoDateTime;
-  line_id: number;
   start: IsoDateTime;
 }
 /**

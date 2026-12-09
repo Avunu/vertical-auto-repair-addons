@@ -1,7 +1,7 @@
 {
   "$defs": {
     "AddBreakMethod": {
-      "description": "Cut a break out of the middle of an entry.\n\nThe entry is split around the gap, and so is the clocked period that\nholds the break (clocked out at its start, back in at its end), so the\nbreak comes off the day's clocked total too. When nothing is clocked\nover the entry (a day entered by hand), only the job time splits. When\nthe entry is clocked but no single period holds the break, it is\nrefused: splitting the job time alone would leave the two disagreeing\nabout the same hours.",
+      "description": "Take a break out of the day: ``start``-``end`` comes off every job\nentry and every clocked period it touches.\n\nA period or entry the break sits inside is split around it (the clock\nis out at the break's start and back in at its end); one it overlaps\nat an edge is trimmed; one it covers entirely is removed. A running\ntimer in the way is refused: stop it first. Nothing to take the break\nfrom is refused too, rather than reported as done.",
       "properties": {
         "params": {
           "$ref": "#/$defs/AddBreakParams"
@@ -25,10 +25,6 @@
           "title": "End",
           "type": "string"
         },
-        "line_id": {
-          "title": "Line Id",
-          "type": "integer"
-        },
         "start": {
           "format": "date-time",
           "title": "Start",
@@ -36,7 +32,6 @@
         }
       },
       "required": [
-        "line_id",
         "start",
         "end"
       ],

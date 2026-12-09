@@ -8,6 +8,7 @@
  * clock-in times themselves.
  */
 import {Badge} from "@astryxdesign/core/Badge";
+import {Button} from "@astryxdesign/core/Button";
 import {Card} from "@astryxdesign/core/Card";
 import {EmptyState} from "@astryxdesign/core/EmptyState";
 import {Heading} from "@astryxdesign/core/Heading";
@@ -25,7 +26,7 @@ import {getRouteApi} from "@tanstack/react-router";
 import {useDeferredValue, useEffect, useState} from "react";
 import type {Attendance, TimesheetEntry} from "../api/api";
 import {Page} from "../components/Page";
-import {AttendanceDialog, BreakDialog, EntryDialog} from "../components/TimeDialogs";
+import {AddBreakDialog, AttendanceDialog, BreakDialog, EntryDialog} from "../components/TimeDialogs";
 import {facade} from "../data/queries";
 import {compact} from "../lib/compact";
 import {formatDay, formatHours, formatTime, hoursBetween} from "../lib/time";
@@ -33,7 +34,7 @@ import {days, type Break, type Day} from "../lib/timesheets";
 
 const route = getRouteApi("/timesheets");
 
-type Editing = {kind: "entry"; entry: TimesheetEntry} | {kind: "break"; gap: Break} | {kind: "attendance"; attendance: Attendance};
+type Editing = {kind: "addBreak"; day: string} | {kind: "entry"; entry: TimesheetEntry} | {kind: "break"; gap: Break} | {kind: "attendance"; attendance: Attendance};
 
 export function TimesheetsPage() {
     const search = route.useSearch();
@@ -94,6 +95,7 @@ export function TimesheetsPage() {
                     </>
                 )}
             </VStack>
+            {editing?.kind === "addBreak" ? <AddBreakDialog day={editing.day} onClose={() => setEditing(null)} /> : null}
             {editing?.kind === "entry" ? <EntryDialog entry={editing.entry} onClose={() => setEditing(null)} /> : null}
             {editing?.kind === "break" ? <BreakDialog gap={editing.gap} onClose={() => setEditing(null)} /> : null}
             {editing?.kind === "attendance" ? <AttendanceDialog attendance={editing.attendance} onClose={() => setEditing(null)} /> : null}
@@ -107,9 +109,10 @@ function DayCard({day, onEdit}: {day: Day; onEdit: (editing: Editing) => void}) 
             <VStack gap={2}>
                 <HStack hAlign="between" vAlign="center" wrap="wrap" gap={2}>
                     <Heading level={2}>{formatDay(day.date)}</Heading>
-                    <HStack gap={1}>
+                    <HStack gap={1} vAlign="center">
                         {day.clockedHours !== null ? <Badge label={`Clocked ${formatHours(day.clockedHours)}`} variant="blue" /> : <Badge label="Not clocked" variant="neutral" />}
                         <Badge label={`Jobs ${formatHours(day.jobHours)}`} variant="green" />
+                        <Button label="Add break" variant="ghost" size="sm" onClick={() => onEdit({kind: "addBreak", day: day.date})} />
                     </HStack>
                 </HStack>
                 <List hasDividers edge="flush">

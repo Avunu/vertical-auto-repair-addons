@@ -207,10 +207,8 @@ class TestTimesheets(TechCase):
     def test_add_break_splits_the_entry_and_the_clock(self):
         line = self.line(self.repair, at(9), at(12))
         attendance = self.attendance(at(8), at(17))
-        notice = self.app.add_break(
-            line_id=line.id, start=utc(at(10)), end=utc(at(10, 30))
-        )
-        self.assertIn("clocked out", notice["message"])
+        notice = self.app.add_break(start=utc(at(10)), end=utc(at(10, 30)))
+        self.assertEqual(notice["message"], "Break added.")
         self.assertEqual(
             self.spans(self.entries(self.repair)),
             [(at(9), at(10)), (at(10, 30), at(12))],
@@ -223,27 +221,47 @@ class TestTimesheets(TechCase):
             [(at(8), at(10)), (at(10, 30), at(17))],
         )
         self.assertEqual(attendance.check_out, at(10))
+        self.assertEqual(line.date_time_end, at(10))
 
     def test_add_break_on_an_unclocked_day(self):
-        line = self.line(self.repair, at(9), at(12))
-        notice = self.app.add_break(
-            line_id=line.id, start=utc(at(10)), end=utc(at(10, 30))
-        )
-        self.assertIn("only job time", notice["message"])
+        self.line(self.repair, at(9), at(12))
+        self.app.add_break(start=utc(at(10)), end=utc(at(10, 30)))
         self.assertEqual(len(self.entries(self.repair)), 2)
 
-    def test_add_break_outside_the_entry(self):
-        line = self.line(self.repair, at(9), at(12))
-        with self.assertRaisesRegex(UserError, "inside the entry"):
-            self.app.add_break(line_id=line.id, start=utc(at(8)), end=utc(at(9, 30)))
+    def test_add_break_reaches_every_entry_it_touches(self):
+        other = self._make_repair()
+        self.line(self.repair, at(9), at(10, 30))
+        self.line(other, at(10, 30), at(11))
+        self.line(self.repair, at(11), at(13))
+        self.line(self.repair, at(14), at(15))
+        self.app.add_break(start=utc(at(10)), end=utc(at(12)))
+        self.assertEqual(
+            self.spans(self.entries(self.repair)),
+            [(at(9), at(10)), (at(12), at(13)), (at(14), at(15))],
+            "trimmed at both edges; the one apart is left alone",
+        )
+        self.assertFalse(self.entries(other), "covered entirely, so removed")
 
-    def test_add_break_across_a_clock_out(self):
-        line = self.line(self.repair, at(9), at(12))
+    def test_add_break_trims_clocked_periods(self):
         self.attendance(at(8), at(10, 15))
         self.attendance(at(10, 20), at(17))
-        with self.assertRaisesRegex(UserError, "crosses a clock-out"):
-            self.app.add_break(line_id=line.id, start=utc(at(10)), end=utc(at(10, 30)))
-        self.assertEqual(self.spans(line), [(at(9), at(12))])
+        self.app.add_break(start=utc(at(10)), end=utc(at(10, 30)))
+        periods = self.env["hr.attendance"].search(
+            [("employee_id", "=", self.employee.id)], order="check_in"
+        )
+        self.assertEqual(
+            [(a.check_in, a.check_out) for a in periods],
+            [(at(8), at(10)), (at(10, 30), at(17))],
+        )
+
+    def test_add_break_with_nothing_to_take_it_from(self):
+        self.line(self.repair, at(9), at(10))
+        with self.assertRaisesRegex(UserError, "Nothing was clocked"):
+            self.app.add_break(start=utc(at(12)), end=utc(at(12, 30)))
+
+    def test_add_break_must_be_ordered(self):
+        with self.assertRaisesRegex(UserError, "has to come after"):
+            self.app.add_break(start=utc(at(10)), end=utc(at(10)))
 
     def lunch_day(self):
         """8-10 and 10:30-17 clocked, job time either side of the gap."""

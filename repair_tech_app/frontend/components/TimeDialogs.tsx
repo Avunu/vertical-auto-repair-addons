@@ -2,9 +2,11 @@
  * Copyright 2026 Avunu LLC (avu.nu)
  * License AGPL-3.0 or later (https://www.gnu.org/licenses/agpl.html).
  *
- * The timesheet dialogs: an entry (its times and job; moving part of it to
- * another job; cutting a break out of it), a break, a clocked period. Each
- * picks times on the device's wall clock and sends them as instants.
+ * The timesheet dialogs: an entry (its times and job; moving some of its time
+ * to another job), a break (added to a day, or an existing one edited), a
+ * clocked period. Each picks times on the device's wall clock and sends them as
+ * instants. Every time field uses the device's own picker on a touch screen
+ * and Astryx's typed field with a mouse.
  */
 import {AlertDialog} from "@astryxdesign/core/AlertDialog";
 import {Button} from "@astryxdesign/core/Button";
@@ -16,12 +18,13 @@ import {SegmentedControl, SegmentedControlItem} from "@astryxdesign/core/Segment
 import {Selector} from "@astryxdesign/core/Selector";
 import {Spinner} from "@astryxdesign/core/Spinner";
 import {Text} from "@astryxdesign/core/Text";
+import {TimeInput, type ISOTimeString} from "@astryxdesign/core/TimeInput";
 import {useQuery} from "@tanstack/react-query";
 import {useState} from "react";
 import type {Attendance, IsoDateTime, JobChoice, TimesheetEntry} from "../api/api";
 import {facade, useFacadeMutation} from "../data/queries";
 import type {Break} from "../lib/timesheets";
-import {epochMs, formatHours, fromLocalInput, hoursBetween, toLocalInput} from "../lib/time";
+import {epochMs, formatDay, formatHours, fromLocalInput, hoursBetween, toLocalInput} from "../lib/time";
 import {useNotify} from "./feedback";
 
 const NO_SERVICE = "none";
@@ -35,11 +38,12 @@ function useInterval(start: IsoDateTime | null, end: IsoDateTime | null) {
     const ordered = startAt !== undefined && endAt !== undefined && epochMs(endAt) > epochMs(startAt);
     const fields = (
         <>
-            <DateTimeInput label="Start" value={from} onChange={setFrom} width="100%" isRequired />
+            <DateTimeInput label="Start" value={from} onChange={setFrom} presentation="adaptive-native" width="100%" isRequired />
             <DateTimeInput
                 label="End"
                 value={to}
                 onChange={setTo}
+                presentation="adaptive-native"
                 width="100%"
                 isRequired
                 {...(startAt && endAt && !ordered ? {status: {type: "error" as const, message: "The end has to come after the start."}} : {})}
@@ -79,7 +83,7 @@ function JobFields({jobs, jobId, serviceId, onJob, onService}: {jobs: JobChoice[
 
 const serviceParam = (serviceId: string) => (serviceId === NO_SERVICE ? {} : {service_id: Number(serviceId)});
 
-type EntryMode = "edit" | "move" | "break";
+type EntryMode = "edit" | "move";
 
 export function EntryDialog({entry, onClose}: {entry: TimesheetEntry; onClose: () => void}) {
     const [mode, setMode] = useState<EntryMode>("edit");
@@ -94,17 +98,14 @@ export function EntryDialog({entry, onClose}: {entry: TimesheetEntry; onClose: (
                 <Spinner label="Loading" />
             ) : (
                 <FormLayout>
-                    <SegmentedControl label="What to do" value={mode} onChange={(value) => setMode(value === "move" || value === "break" ? value : "edit")} layout="fill">
+                    <SegmentedControl label="What to do" value={mode} onChange={(value) => setMode(value === "move" ? "move" : "edit")} layout="fill">
                         <SegmentedControlItem value="edit" label="Edit" />
-                        <SegmentedControlItem value="move" label="Move part" />
-                        <SegmentedControlItem value="break" label="Add break" />
+                        <SegmentedControlItem value="move" label="Move time" />
                     </SegmentedControl>
                     {mode === "edit" ? (
                         <EditEntry entry={entry} jobs={detail.data.jobs} onClose={onClose} />
-                    ) : mode === "move" ? (
-                        <MoveEntry entry={entry} jobs={detail.data.jobs} onClose={onClose} />
                     ) : (
-                        <BreakEntry entry={entry} onClose={onClose} />
+                        <MoveEntry entry={entry} jobs={detail.data.jobs} onClose={onClose} />
                     )}
                 </FormLayout>
             )}
@@ -165,7 +166,7 @@ function MoveEntry({entry, jobs, onClose}: {entry: TimesheetEntry; jobs: JobChoi
     const split = useFacadeMutation("split_timesheet", {onSuccess: (notice) => (notify.done(notice.message), onClose())});
     return (
         <>
-            <Text type="supporting">Pick the part of this entry that was really another job: it moves there, and the rest stays.</Text>
+            <Text type="supporting">Pick the time in this entry that was really another job: it moves there, and the rest stays.</Text>
             {fields}
             <JobFields jobs={jobs} jobId={jobId} serviceId={serviceId} onJob={setJobId} onService={setServiceId} />
             <HStack gap={2} hAlign="end">
@@ -185,25 +186,46 @@ function MoveEntry({entry, jobs, onClose}: {entry: TimesheetEntry; jobs: JobChoi
     );
 }
 
-function BreakEntry({entry, onClose}: {entry: TimesheetEntry; onClose: () => void}) {
+/** A day ("2026-01-05") and a time on its wall clock as an instant; undefined while the time is incomplete. */
+const onDay = (day: string, time: ISOTimeString | undefined) => fromLocalInput(time ? `${day}T${time.slice(0, 5)}` : undefined);
+
+/** Take a break out of a day: it comes off every entry and clocked period it touches. */
+export function AddBreakDialog({day, onClose}: {day: string; onClose: () => void}) {
     const notify = useNotify();
-    const {fields, interval} = useInterval(null, null);
+    const [from, setFrom] = useState<ISOTimeString | undefined>();
+    const [to, setTo] = useState<ISOTimeString | undefined>();
+    const start = onDay(day, from);
+    const end = onDay(day, to);
+    const ordered = start !== undefined && end !== undefined && epochMs(end) > epochMs(start);
     const add = useFacadeMutation("add_break", {onSuccess: (notice) => (notify.done(notice.message), onClose())});
     return (
-        <>
-            <Text type="supporting">The break comes out of this entry, and off the clocked day as well.</Text>
-            {fields}
-            <HStack gap={2} hAlign="end">
-                <Button label="Cancel" variant="ghost" onClick={onClose} />
-                <Button
-                    label="Add break"
-                    variant="primary"
-                    isDisabled={!interval}
-                    isLoading={add.isPending}
-                    onClick={() => interval && add.mutate({line_id: entry.id, start: interval.start, end: interval.end}, {onError: notify.failed})}
+        <Dialog isOpen onOpenChange={(open) => !open && onClose()} purpose="form" width={480}>
+            <DialogHeader title="Add break" subtitle={formatDay(day)} onOpenChange={(open) => !open && onClose()} />
+            <FormLayout>
+                <Text type="supporting">The break comes off any job time and clocked time it falls in.</Text>
+                <TimeInput label="Break start" value={from} onChange={setFrom} presentation="adaptive-native" width="100%" isRequired />
+                <TimeInput
+                    label="Break end"
+                    value={to}
+                    onChange={setTo}
+                    presentation="adaptive-native"
+                    width="100%"
+                    isRequired
+                    {...(start && end && !ordered ? {status: {type: "error" as const, message: "The end has to come after the start."}} : {})}
                 />
-            </HStack>
-        </>
+                {ordered ? <Text type="supporting">{`${formatHours(hoursBetween(start, end))} long`}</Text> : null}
+                <HStack gap={2} hAlign="end">
+                    <Button label="Cancel" variant="ghost" onClick={onClose} />
+                    <Button
+                        label="Add break"
+                        variant="primary"
+                        isDisabled={!ordered}
+                        isLoading={add.isPending}
+                        onClick={() => ordered && add.mutate({start, end}, {onError: notify.failed})}
+                    />
+                </HStack>
+            </FormLayout>
+        </Dialog>
     );
 }
 
