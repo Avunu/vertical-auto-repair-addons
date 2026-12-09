@@ -28,6 +28,7 @@ const job: JobSummary = {
   parts_total: 1,
   inspection_graded: 0,
   inspection_total: 0,
+  unread_messages: 0,
 };
 
 describe("My Jobs filter", () => {

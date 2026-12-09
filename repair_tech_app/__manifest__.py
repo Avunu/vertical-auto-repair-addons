@@ -35,6 +35,7 @@
         "data/mail_message_subtype.xml",
         "data/ir_config_parameter.xml",
         "views/res_config_settings_views.xml",
+        "views/repair_order_views.xml",
         "views/templates.xml",
     ],
     "pre_init_hook": "pre_init_hook",

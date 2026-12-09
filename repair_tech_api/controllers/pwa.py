@@ -36,6 +36,12 @@ from odoo.tools.misc import file_path
 # BUILD changes with every build, so a new build is a new worker: the browser
 # installs it beside the old one, and the page tells it to take over (the
 # `skip-waiting` message) when it is ready to reload.
+#
+# It also shows Odoo's web pushes (mail.push.device: a message to the user),
+# whose payload is {title, options: {body, icon, data: {model, res_id}}}. Open
+# pages hear of each push (`{type: "push"}`) to refresh; a tap on one opens
+# the record's screen from PUSH_ROUTES, in the open page (`{type: "open"}`,
+# for its router) or a new one.
 SERVICE_WORKER = """\
 const BUILD = %(build)s;
 const SCOPE = %(scope)s;
@@ -43,6 +49,7 @@ const PRECACHE = %(precache)s;
 const IMMUTABLE = %(immutable)s;
 const ASSETS = "assets-" + BUILD;
 const PAGES = "pages";
+const PUSH_ROUTES = %(push_routes)s;
 
 self.addEventListener("install", (event) => {
     event.waitUntil(caches.open(ASSETS).then((cache) => cache.addAll(PRECACHE)));
@@ -65,6 +72,56 @@ self.addEventListener("message", (event) => {
     if (event.data === "skip-waiting") {
         self.skipWaiting();
     }
+});
+
+async function pages() {
+    const clients = await self.clients.matchAll({
+        type: "window",
+        includeUncontrolled: true,
+    });
+    return clients.filter((client) => new URL(client.url).pathname.startsWith(SCOPE));
+}
+
+self.addEventListener("push", (event) => {
+    let payload = {};
+    try {
+        payload = event.data ? event.data.json() : {};
+    } catch {
+        payload = {title: event.data ? event.data.text() : ""};
+    }
+    const options = payload.options || {};
+    const data = options.data || {};
+    event.waitUntil(
+        (async () => {
+            await self.registration.showNotification(payload.title || "New message", {
+                body: options.body || "",
+                icon: options.icon,
+                data,
+            });
+            for (const client of await pages()) {
+                client.postMessage({type: "push", data});
+            }
+        })()
+    );
+});
+
+self.addEventListener("notificationclick", (event) => {
+    event.notification.close();
+    const data = event.notification.data || {};
+    const route = PUSH_ROUTES[data.model];
+    const path =
+        route && data.res_id ? route.replace("{res_id}", String(data.res_id)) : "";
+    event.waitUntil(
+        (async () => {
+            const [client] = await pages();
+            if (client) {
+                await client.focus();
+                client.postMessage({type: "open", path});
+            } else {
+                await self.clients.openWindow(SCOPE + path);
+            }
+        })()
+    );
 });
 
 async function page(request) {
@@ -135,6 +192,7 @@ class PwaApp:
         entry="frontend/main.tsx",
         orientation="any",
         shortcuts=(),
+        push_routes=None,
     ):
         self.module = module
         self.slug = slug
@@ -152,6 +210,9 @@ class PwaApp:
         # ({"name", "url" relative to the scope, "description"}, ...): what a
         # long press on the installed icon offers.
         self.shortcuts = shortcuts
+        # {model: path relative to the scope, with "{res_id}"}: the screen a
+        # tap on a push about such a record opens.
+        self.push_routes = dict(push_routes or {})
         self.scope = f"/repair-tech/{slug}/"
 
     def icon(self, size):
@@ -219,6 +280,7 @@ class PwaApp:
         return SERVICE_WORKER % {
             "build": json.dumps(digest[:16]),
             "scope": json.dumps(self.scope),
+            "push_routes": json.dumps(self.push_routes),
             "precache": json.dumps([self.dist + name for name in sorted(files)]),
             "immutable": json.dumps([f"{self.dist}assets/"]),
         }

@@ -19,7 +19,7 @@ import {Selector} from "@astryxdesign/core/Selector";
 import {Spinner} from "@astryxdesign/core/Spinner";
 import {Text} from "@astryxdesign/core/Text";
 import {TimeInput, type ISOTimeString} from "@astryxdesign/core/TimeInput";
-import {useQuery} from "@tanstack/react-query";
+import {useQuery, useQueryClient} from "@tanstack/react-query";
 import {useState} from "react";
 import type {Attendance, IsoDateTime, JobChoice, TimesheetEntry} from "../api/api";
 import {facade, useFacadeMutation} from "../data/queries";
@@ -120,7 +120,16 @@ function EditEntry({entry, jobs, onClose}: {entry: TimesheetEntry; jobs: JobChoi
     const [serviceId, setServiceId] = useState(entry.service ? String(entry.service.id) : NO_SERVICE);
     const [confirmDelete, setConfirmDelete] = useState(false);
     const update = useFacadeMutation("update_timesheet", {onSuccess: () => (notify.done("Entry updated."), onClose())});
-    const remove = useFacadeMutation("delete_timesheet", {onSuccess: (notice) => (notify.done(notice.message), onClose())});
+    const queryClient = useQueryClient();
+    const remove = useFacadeMutation("delete_timesheet", {
+        onSuccess: (notice) => {
+            // The dialog is still open when every query refreshes after a
+            // write: drop the entry's, or it is asked for once it's gone.
+            queryClient.removeQueries({queryKey: facade("timesheet", {line_id: entry.id}).queryKey, exact: true});
+            notify.done(notice.message);
+            onClose();
+        },
+    });
     return (
         <>
             {fields}

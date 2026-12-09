@@ -182,10 +182,10 @@ class TestTechAppInChrome(HttpCase):
             const resume = () => control("Resume", row("Chrome Brake Job"));
             await until(resume, "the service's Resume");
             await tap("Timers");
-            await tap("Note");
-            await type("Note on", "Rotors are scored");
-            await tap("Send note");
-            await until(() => seen("Note added"), "the note sent");
+            await tap("Message office");
+            await type("Message the office about", "Rotors are scored");
+            await tap("Send");
+            await until(() => seen("Sent to the office"), "the message sent");
             await tap("Resume");
             await until(running, "the timer running again");
             """,
@@ -194,7 +194,7 @@ class TestTechAppInChrome(HttpCase):
         self.assertEqual(
             self.env["repair.tech.timer"].search([]).repair_service_id, self.service
         )
-        self.assertIn("Rotors are scored", self.repair.internal_notes)
+        self.assertIn("Rotors are scored", self.repair.message_ids[:1].body)
 
     def test_parts_used_and_undone(self):
         self.run_app(
@@ -210,16 +210,30 @@ class TestTechAppInChrome(HttpCase):
         self.assertEqual(self.move.quantity, 2.0)
         self.assertTrue(self.move.picked)
 
-    def test_add_a_note(self):
+    def test_message_the_office_and_read_the_reply(self):
+        self.repair.with_user(self.env.ref("base.user_admin")).message_post(
+            body="Pads come Thursday",
+            message_type="comment",
+            subtype_xmlid="mail.mt_note",
+        )
         self.run_app(
             f"/jobs/{self.repair.id}",
             """
-            await type("Add a note", "Rotors scored, need machining");
-            await tap("Add note");
-            await until(() => seen("[Chrome Tech]"), "the note in the job's notes");
+            await tap("Read messages");
+            await until(() => seen("Pads come Thursday"), "the office's note");
+            await type("Message the office", "Rotors scored, need machining");
+            await tap("Send");
+            await until(() => seen("Sent to the office"), "the message sent");
+            await until(() => seen("Rotors scored, need machining"), "in the thread");
             """,
         )
-        self.assertIn("Rotors scored", str(self.repair.internal_notes))
+        self.assertIn("Rotors scored", self.repair.message_ids[:1].body)
+        self.assertFalse(
+            self.env["repair.tech.app"]
+            .with_user(self.repair.technician_id)
+            .inbox()["unread"],
+            "reading the conversation marks it read",
+        )
 
     def test_grade_an_inspection(self):
         item = self.env["fleet.vehicle.inspection.item"].create(

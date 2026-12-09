@@ -33,12 +33,18 @@ export interface RepairTechAppMethods {
   find_job: FindJobMethod;
   finish: FinishMethod;
   grade: GradeMethod;
+  inbox: InboxMethod;
   inspection: InspectionMethod;
   inspection_line: InspectionLineMethod;
   inspections: InspectionsMethod;
   job: JobMethod;
   jobs: JobsMethod;
+  mark_read: MarkReadMethod;
+  messages: MessagesMethod;
   parts: PartsMethod;
+  post_message: PostMessageMethod;
+  push_key: PushKeyMethod;
+  register_push: RegisterPushMethod;
   remove_photo: RemovePhotoMethod;
   reset_part: ResetPartMethod;
   scan_part: ScanPartMethod;
@@ -54,6 +60,7 @@ export interface RepairTechAppMethods {
   timer_stop: TimerStopMethod;
   timesheet: TimesheetMethod;
   timesheets: TimesheetsMethod;
+  unregister_push: UnregisterPushMethod;
   update_attendance: UpdateAttendanceMethod;
   update_break: UpdateBreakMethod;
   update_job_break: UpdateJobBreakMethod;
@@ -95,9 +102,7 @@ export interface Notice {
   message: string;
 }
 /**
- * Add a note to the job's Repair Notes. It is also posted to the
- * chatter as a Technician Note, so who hears about it is the order's
- * ordinary follower settings.
+ * Send the office a message on a job (the timer tray's note).
  *
  * This interface was referenced by `RepairTechApp`'s JSON-Schema
  * via the `definition` "AddNoteMethod".
@@ -139,7 +144,8 @@ export interface JobDetail {
   inspection_graded: number;
   inspection_total: number;
   /**
-   * The order's Repair Notes as plain text; technicians' notes land here.
+   * The order's Repair Notes as plain text: the office's own. Messages
+   * between the shop and the office are ``messages``.
    */
   internal_notes: string;
   /**
@@ -174,6 +180,10 @@ export interface JobDetail {
    */
   timer_running: boolean;
   under_warranty: boolean;
+  /**
+   * Messages from the office on this job the current user hasn't read.
+   */
+  unread_messages: number;
   vehicle: Vehicle | null;
 }
 /**
@@ -311,6 +321,10 @@ export interface JobSummary {
    * The current user's timer is running on this job.
    */
   timer_running: boolean;
+  /**
+   * Messages from the office on this job the current user hasn't read.
+   */
+  unread_messages: number;
   vehicle: Vehicle | null;
 }
 /**
@@ -794,6 +808,88 @@ export interface GradeParams {
   severity: "today" | "good" | "future" | "attention" | "fail_state" | "na";
 }
 /**
+ * The conversations of the technician's jobs and of every job they
+ * have messages on, the most recent first.
+ *
+ * This interface was referenced by `RepairTechApp`'s JSON-Schema
+ * via the `definition` "InboxMethod".
+ */
+export interface InboxMethod {
+  params: InboxParams;
+  result: Inbox;
+}
+/**
+ * This interface was referenced by `RepairTechApp`'s JSON-Schema
+ * via the `definition` "InboxParams".
+ */
+export interface InboxParams {}
+/**
+ * The technician's conversations, the most recent first.
+ *
+ * This interface was referenced by `RepairTechApp`'s JSON-Schema
+ * via the `definition` "Inbox".
+ */
+export interface Inbox {
+  conversations: Conversation[];
+  /**
+   * Unread messages across every job: the badge.
+   */
+  unread: number;
+}
+/**
+ * One job's conversation in the Messages list.
+ *
+ * This interface was referenced by `RepairTechApp`'s JSON-Schema
+ * via the `definition` "Conversation".
+ */
+export interface Conversation {
+  job_id: number;
+  job_label: string;
+  job_name: string;
+  last: ShopMessage;
+  unread: number;
+}
+/**
+ * One message in a job's conversation between the shop and the office.
+ *
+ * This interface was referenced by `RepairTechApp`'s JSON-Schema
+ * via the `definition` "ShopMessage".
+ */
+export interface ShopMessage {
+  author: string;
+  /**
+   * Plain text with its line breaks, never markup.
+   */
+  body: string;
+  date: IsoDateTime;
+  files: MessageFile[];
+  /**
+   * Written by someone who isn't a technician.
+   */
+  from_office: boolean;
+  id: number;
+  /**
+   * Written by the current user.
+   */
+  mine: boolean;
+  photos: Photo[];
+  /**
+   * Sent to the current user, and not yet read by them.
+   */
+  unread: boolean;
+}
+/**
+ * A file on a message that isn't a photo.
+ *
+ * This interface was referenced by `RepairTechApp`'s JSON-Schema
+ * via the `definition` "MessageFile".
+ */
+export interface MessageFile {
+  id: number;
+  name: string;
+  url: string;
+}
+/**
  * An inspection's checklist, by category.
  *
  * This interface was referenced by `RepairTechApp`'s JSON-Schema
@@ -879,6 +975,52 @@ export interface JobsMethod {
  */
 export interface JobsParams {}
 /**
+ * Mark the job's messages to the current user read.
+ *
+ * This interface was referenced by `RepairTechApp`'s JSON-Schema
+ * via the `definition` "MarkReadMethod".
+ */
+export interface MarkReadMethod {
+  params: MarkReadParams;
+  result: Thread;
+}
+/**
+ * This interface was referenced by `RepairTechApp`'s JSON-Schema
+ * via the `definition` "MarkReadParams".
+ */
+export interface MarkReadParams {
+  repair_id: number;
+}
+/**
+ * A job's conversation, oldest message first.
+ *
+ * This interface was referenced by `RepairTechApp`'s JSON-Schema
+ * via the `definition` "Thread".
+ */
+export interface Thread {
+  job_id: number;
+  job_label: string;
+  job_name: string;
+  messages: ShopMessage[];
+}
+/**
+ * A job's conversation, the latest 200 messages, oldest first.
+ *
+ * This interface was referenced by `RepairTechApp`'s JSON-Schema
+ * via the `definition` "MessagesMethod".
+ */
+export interface MessagesMethod {
+  params: MessagesParams;
+  result: Thread;
+}
+/**
+ * This interface was referenced by `RepairTechApp`'s JSON-Schema
+ * via the `definition` "MessagesParams".
+ */
+export interface MessagesParams {
+  repair_id: number;
+}
+/**
  * The parts the job expects, and what has been used so far.
  *
  * This interface was referenced by `RepairTechApp`'s JSON-Schema
@@ -894,6 +1036,72 @@ export interface PartsMethod {
  */
 export interface PartsParams {
   repair_id: number;
+}
+/**
+ * Send the office a message on a job, with photos (base64, bare or
+ * as ``data:`` URLs, downscaled by the app first).
+ *
+ * This interface was referenced by `RepairTechApp`'s JSON-Schema
+ * via the `definition` "PostMessageMethod".
+ */
+export interface PostMessageMethod {
+  params: PostMessageParams;
+  result: Thread;
+}
+/**
+ * This interface was referenced by `RepairTechApp`'s JSON-Schema
+ * via the `definition` "PostMessageParams".
+ */
+export interface PostMessageParams {
+  body?: string;
+  photos?: string[] | null;
+  repair_id: number;
+}
+/**
+ * The server's VAPID public key, to subscribe to push with.
+ *
+ * This interface was referenced by `RepairTechApp`'s JSON-Schema
+ * via the `definition` "PushKeyMethod".
+ */
+export interface PushKeyMethod {
+  params: PushKeyParams;
+  result: string;
+}
+/**
+ * This interface was referenced by `RepairTechApp`'s JSON-Schema
+ * via the `definition` "PushKeyParams".
+ */
+export interface PushKeyParams {}
+/**
+ * Register this device for the current user's notifications: Odoo
+ * pushes every message sent to them to it.
+ *
+ * This interface was referenced by `RepairTechApp`'s JSON-Schema
+ * via the `definition` "RegisterPushMethod".
+ */
+export interface RegisterPushMethod {
+  params: RegisterPushParams;
+  result: boolean;
+}
+/**
+ * This interface was referenced by `RepairTechApp`'s JSON-Schema
+ * via the `definition` "RegisterPushParams".
+ */
+export interface RegisterPushParams {
+  endpoint: string;
+  keys: PushKeys;
+  vapid_public_key: string;
+}
+/**
+ * A browser push subscription's keys, as ``PushSubscription.toJSON()``
+ * gives them.
+ *
+ * This interface was referenced by `RepairTechApp`'s JSON-Schema
+ * via the `definition` "PushKeys".
+ */
+export interface PushKeys {
+  auth: string;
+  p256dh: string;
 }
 /**
  * Delete a photo taken by mistake.
@@ -1344,6 +1552,23 @@ export interface DayHours {
    * Job time that day, across every entry, not only this page's.
    */
   hours: number;
+}
+/**
+ * Stop pushing to this device.
+ *
+ * This interface was referenced by `RepairTechApp`'s JSON-Schema
+ * via the `definition` "UnregisterPushMethod".
+ */
+export interface UnregisterPushMethod {
+  params: UnregisterPushParams;
+  result: boolean;
+}
+/**
+ * This interface was referenced by `RepairTechApp`'s JSON-Schema
+ * via the `definition` "UnregisterPushParams".
+ */
+export interface UnregisterPushParams {
+  endpoint: string;
 }
 /**
  * Correct one clocked period's start and end. Worked hours follow:

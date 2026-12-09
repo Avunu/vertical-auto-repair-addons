@@ -7,8 +7,8 @@
  *
  * - online/offline, so the app says it is offline instead of failing calls;
  * - the Screen Wake Lock, so a bay iPad stays on while a timer runs;
- * - the app badge (iOS 16.4+ home-screen apps), lit while a timer runs, so
- *   the icon itself says a clock is ticking;
+ * - the app badge (iOS 16.4+ home-screen apps): the number of unread messages,
+ *   else a dot while a timer runs, so the icon itself says what is waiting;
  * - persistent storage, so iOS doesn't evict the offline cache;
  * - service worker updates: a new build waits until the technician says so,
  *   never reloading under their hands.
@@ -62,14 +62,50 @@ export function useWakeLock(active: boolean): void {
 }
 
 /** Light the home-screen icon's badge while `active`. */
-export function useAppBadge(active: boolean): void {
+export function useAppBadge(unread: number, timerRunning: boolean): void {
   useEffect(() => {
     if (!("setAppBadge" in navigator)) {
       return;
     }
-    const done = active ? navigator.setAppBadge() : navigator.clearAppBadge();
+    const done =
+      unread > 0
+        ? navigator.setAppBadge(unread)
+        : timerRunning
+          ? navigator.setAppBadge()
+          : navigator.clearAppBadge();
     done.catch(() => undefined);
-  }, [active]);
+  }, [unread, timerRunning]);
+}
+
+/** What the service worker tells open pages: a push arrived, or a tap on one
+ * asks to open a screen (a path under the app). */
+export function useServiceWorkerMessages(handlers: {
+  onPush: () => void;
+  onOpen: (path: string) => void;
+}): void {
+  const {onPush, onOpen} = handlers;
+  useEffect(() => {
+    if (!("serviceWorker" in navigator)) {
+      return undefined;
+    }
+    const listen = (event: MessageEvent): void => {
+      const data: unknown = event.data;
+      if (typeof data !== "object" || data === null || !("type" in data)) {
+        return;
+      }
+      if (data.type === "push") {
+        onPush();
+      } else if (
+        data.type === "open" &&
+        "path" in data &&
+        typeof data.path === "string"
+      ) {
+        onOpen(data.path);
+      }
+    };
+    navigator.serviceWorker.addEventListener("message", listen);
+    return () => navigator.serviceWorker.removeEventListener("message", listen);
+  }, [onPush, onOpen]);
 }
 
 /** Ask once to keep the offline cache through storage pressure. */

@@ -5,10 +5,12 @@
  * The frame around every screen: navigation, the time clock, the timer tray
  * along the bottom (the running timer and the paused ones, from anywhere),
  * and what the device should know - a banner when offline or when a new
- * version is ready, the screen kept awake and the app icon badged while a
- * timer runs.
+ * version is ready, the screen kept awake while a timer runs, the app icon
+ * badged with the unread messages - and what the service worker says: a
+ * push refreshes what's on screen, a tap on one opens its screen.
  */
 import {AppShell} from "@astryxdesign/core/AppShell";
+import {Badge} from "@astryxdesign/core/Badge";
 import {Banner} from "@astryxdesign/core/Banner";
 import {Button} from "@astryxdesign/core/Button";
 import {HStack} from "@astryxdesign/core/HStack";
@@ -17,12 +19,12 @@ import {IconButton} from "@astryxdesign/core/IconButton";
 import {Layout, LayoutContent} from "@astryxdesign/core/Layout";
 import {TopNav, TopNavHeading, TopNavItem} from "@astryxdesign/core/TopNav";
 import {QrCodeIcon} from "@heroicons/react/24/outline";
-import {useQuery, useSuspenseQuery} from "@tanstack/react-query";
-import {Outlet, useLocation, useNavigate} from "@tanstack/react-router";
+import {useQuery, useQueryClient, useSuspenseQuery} from "@tanstack/react-query";
+import {Outlet, useLocation, useNavigate, useRouter} from "@tanstack/react-router";
 import {useEffect} from "react";
 import {MODEL, odoo} from "../data/odoo";
 import {facade, useFacadeMutation} from "../data/queries";
-import {useAppBadge, useOnline, useUpdateAvailable, useWakeLock} from "../lib/device";
+import {useAppBadge, useOnline, useServiceWorkerMessages, useUpdateAvailable, useWakeLock} from "../lib/device";
 import {formatHours} from "../lib/time";
 import {useNotify} from "./feedback";
 import {useHref} from "./links";
@@ -31,6 +33,8 @@ import {TimerTray} from "./TimerTray";
 
 /** How often the header asks about the shift: the timer itself ticks locally. */
 const SHIFT_POLL_MS = 60_000;
+/** How often it asks about unread messages, besides on every push. */
+const INBOX_POLL_MS = 30_000;
 
 export function Shell() {
     const {data: session} = useSuspenseQuery(facade("session", {}));
@@ -42,10 +46,18 @@ export function Shell() {
     const openScanner = useOpenScanner();
     const navigate = useNavigate();
     const notify = useNotify();
+    const {data: inbox} = useQuery({...facade("inbox", {}), refetchInterval: INBOX_POLL_MS});
+    const queryClient = useQueryClient();
+    const router = useRouter();
     const running = shift?.running ?? null;
     const timers = shift?.timers ?? [];
+    const unread = inbox?.unread ?? 0;
     useWakeLock(running !== null);
-    useAppBadge(running !== null);
+    useAppBadge(unread, running !== null);
+    useServiceWorkerMessages({
+        onPush: () => void queryClient.invalidateQueries({queryKey: [MODEL]}),
+        onOpen: (path) => void router.navigate({href: `/${path}`}),
+    });
     // Up, with a session: what the browser tests wait for.
     useEffect(() => {
         document.documentElement.dataset["appReady"] = "";
@@ -92,7 +104,13 @@ export function Shell() {
                     heading={<TopNavHeading heading="Technician" subheading={session.name} headingHref={href({to: "/jobs"})} />}
                     startContent={
                         <>
-                            <TopNavItem label="My Jobs" href={href({to: "/jobs"})} isSelected={pathname.startsWith("/jobs") || pathname.startsWith("/inspections")} />
+                            <TopNavItem label="My Jobs" href={href({to: "/jobs"})} isSelected={(pathname.startsWith("/jobs") && !pathname.endsWith("/messages")) || pathname.startsWith("/inspections")} />
+                            <TopNavItem label="Messages" href={href({to: "/messages"})} isSelected={pathname.startsWith("/messages") || pathname.endsWith("/messages")}>
+                                <HStack gap={1} vAlign="center">
+                                    Messages
+                                    {unread ? <Badge label={String(unread)} variant="red" /> : null}
+                                </HStack>
+                            </TopNavItem>
                             <TopNavItem label="Timesheets" href={href({to: "/timesheets"})} isSelected={pathname.startsWith("/timesheets")} />
                         </>
                     }

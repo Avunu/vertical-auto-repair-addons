@@ -201,6 +201,7 @@ class RepairTechApp(models.AbstractModel):
             "parts_total": len(parts),
             "inspection_graded": len(lines.filtered("severity")),
             "inspection_total": len(lines),
+            "unread_messages": self._unread_counts(repair).get(repair.id, 0),
         }
 
     def _job_summary(self, repair, running=None):

@@ -12,15 +12,17 @@ APP = PwaApp(
     slug="app",
     name="Technician",
     short_name="Technician",
-    description="Your jobs, timers, parts, inspections and timesheets.",
+    description="Your jobs, timers, parts, inspections, timesheets and messages.",
     theme_color="#1f1f1f",
     background_color="#f6f6f4",
     icon="tech",
     shortcuts=(
         {"name": "My Jobs", "url": "jobs"},
         {"name": "Scan", "url": "jobs?scan=1"},
+        {"name": "Messages", "url": "messages"},
         {"name": "Timesheets", "url": "timesheets"},
     ),
+    push_routes={"repair.order": "jobs/{res_id}/messages"},
 )
 
 
