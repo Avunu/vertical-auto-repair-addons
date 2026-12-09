@@ -228,68 +228,92 @@ class RepairTechApp(models.AbstractModel):
         return Notice(message=_("Time moved to %s.", _job_label(job)))
 
     @facade
-    def add_break(
-        self, line_id: int, start: AwareDatetime, end: AwareDatetime
-    ) -> Notice:
-        """Cut a break out of the middle of an entry.
+    def add_break(self, start: AwareDatetime, end: AwareDatetime) -> Notice:
+        """Take a break out of the day: ``start``-``end`` comes off every job
+        entry and every clocked period it touches.
 
-        The entry is split around the gap, and so is the clocked period that
-        holds the break (clocked out at its start, back in at its end), so the
-        break comes off the day's clocked total too. When nothing is clocked
-        over the entry (a day entered by hand), only the job time splits. When
-        the entry is clocked but no single period holds the break, it is
-        refused: splitting the job time alone would leave the two disagreeing
-        about the same hours.
+        A period or entry the break sits inside is split around it (the clock
+        is out at the break's start and back in at its end); one it overlaps
+        at an edge is trimmed; one it covers entirely is removed. A running
+        timer in the way is refused: stop it first. Nothing to take the break
+        from is refused too, rather than reported as done.
         """
-        line = self._get_entry(line_id)
         gap_start, gap_end = self._interval(start, end)
-        line_start, line_end = line.date_time, line.date_time_end
-        if not line_end or not (line_start < gap_start < gap_end < line_end):
-            raise UserError(_("A break has to fall inside the entry's time."))
-        Attendance = self.env["hr.attendance"].sudo()
-        employee = line.employee_id
-        attendance = Attendance.search(
+        if gap_end > fields.Datetime.now():
+            raise UserError(_("A break can't end in the future."))
+        employee = self.env.user.employee_id
+        if not employee:
+            raise UserError(_("You aren't set up as an employee."))
+        lines = self.env["account.analytic.line"].search(
             [
                 ("employee_id", "=", employee.id),
-                ("check_in", "<=", gap_start),
-                "|",
-                ("check_out", "=", False),
-                ("check_out", ">=", gap_end),
+                ("repair_order_id", "!=", False),
+                ("date_time", "<", gap_end),
+                ("date_time", ">", gap_start - timedelta(days=1)),
             ],
-            limit=1,
+            order="date_time",
         )
-        if not attendance and Attendance.search_count(
+        touched = self.env["account.analytic.line"]
+        for line in lines:
+            line_end = line.date_time_end
+            if not line_end:
+                raise UserError(
+                    _("A timer is running through that time. Stop it first.")
+                )
+            if line_end > gap_start:
+                touched |= line
+        Attendance = self.env["hr.attendance"].sudo()
+        periods = Attendance.search(
             [
                 ("employee_id", "=", employee.id),
-                ("check_in", "<", line_end),
+                ("check_in", "<", gap_end),
                 "|",
                 ("check_out", "=", False),
-                ("check_out", ">", line_start),
-            ]
-        ):
-            raise UserError(
-                _(
-                    "The break crosses a clock-out. Fix the clock-in times first, "
-                    "or put the break inside one clocked period."
-                )
-            )
-        line.write({"unit_amount": line._duration(line_start, gap_start)})
-        line.copy(
-            {"date_time": gap_end, "unit_amount": line._duration(gap_end, line_end)}
+                ("check_out", ">", gap_start),
+            ],
+            order="check_in",
         )
-        if not attendance:
-            return Notice(
-                message=_(
-                    "Break added. Nothing was clocked then, so only job time changed."
+        if not touched and not periods:
+            raise UserError(_("Nothing was clocked or on a job during that time."))
+        for line in touched:
+            line_start, line_end = line.date_time, line.date_time_end
+            if line_start >= gap_start and line_end <= gap_end:
+                line.unlink()
+                continue
+            if line_start < gap_start:
+                line.write({"unit_amount": line._duration(line_start, gap_start)})
+                if line_end > gap_end:
+                    line.copy(
+                        {
+                            "date_time": gap_end,
+                            "unit_amount": line._duration(gap_end, line_end),
+                        }
+                    )
+            else:
+                line.write(
+                    {
+                        "date_time": gap_end,
+                        "unit_amount": line._duration(gap_end, line_end),
+                    }
                 )
-            )
-        check_out = attendance.check_out
-        attendance.write({"check_out": gap_start})
-        # create, not copy: hr.attendance refuses to be duplicated.
-        Attendance.create(
-            {"employee_id": employee.id, "check_in": gap_end, "check_out": check_out}
-        )
-        return Notice(message=_("Break added, and clocked out for it."))
+        for period in periods:
+            check_in, check_out = period.check_in, period.check_out
+            if check_in >= gap_start and check_out and check_out <= gap_end:
+                period.unlink()
+            elif check_in < gap_start:
+                period.write({"check_out": gap_start})
+                if not check_out or check_out > gap_end:
+                    # create, not copy: hr.attendance refuses to be duplicated.
+                    Attendance.create(
+                        {
+                            "employee_id": employee.id,
+                            "check_in": gap_end,
+                            "check_out": check_out,
+                        }
+                    )
+            else:
+                period.write({"check_in": gap_end})
+        return Notice(message=_("Break added."))
 
     # ------------------------------------------------------------------
     # Clocked periods, and the breaks between them
