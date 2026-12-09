@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- Copyright 2026 Avunu LLC (avu.nu)
+     License AGPL-3.0 or later (https://www.gnu.org/licenses/agpl.html). -->
+<odoo>
+    <!--
+        The office's side of the shop conversation: every order with a
+        message to the current user they haven't read yet. Opening one and
+        reading it in the chatter, or in the Inbox, takes it off the list.
+    -->
+    <record id="action_repair_order_shop_messages" model="ir.actions.act_window">
+        <field name="name">Shop Messages</field>
+        <field name="path">shop-messages</field>
+        <field name="res_model">repair.order</field>
+        <field name="view_mode">list,form</field>
+        <field name="domain">[("message_needaction", "=", True)]</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">Nothing from the shop waiting.</p>
+            <p>
+                When a technician sends a message from the app, its repair order
+                shows here until you read it. Reply with "Log note": the
+                technicians on the job get it on their tablet.
+            </p>
+        </field>
+    </record>
+
+    <menuitem
+        id="menu_repair_order_shop_messages"
+        name="Shop Messages"
+        parent="repair.menu_repair_order"
+        action="action_repair_order_shop_messages"
+        groups="stock.group_stock_user"
+        sequence="20"
+    />
+</odoo>

@@ -181,7 +181,7 @@ function TimerCard({
             writeCache("job", {repair_id: job.id}, job);
             setNote("");
             setIsNoting(false);
-            notify.done(`Note added to ${timer.job_label}.`);
+            notify.done(`Sent to the office about ${timer.job_label}.`);
         },
     });
     const over = timer.estimated_hours > 0 && timer.logged_hours > timer.estimated_hours;
@@ -249,7 +249,7 @@ function TimerCard({
                     />
                     <StackItem size="fill" />
                     <Button
-                        label="Note"
+                        label="Message office"
                         variant={isNoting ? "secondary" : "ghost"}
                         size="lg"
                         icon={<Icon icon={ChatBubbleLeftEllipsisIcon} />}
@@ -267,16 +267,16 @@ function TimerCard({
                 {isNoting ? (
                     <VStack gap={2}>
                         <TextArea
-                            label={`Note on ${timer.job_name}`}
+                            label={`Message the office about ${timer.job_name}`}
                             value={note}
                             onChange={setNote}
                             rows={3}
-                            placeholder="What you found, what it needs…"
+                            placeholder="Parts to order, a question, how it's going…"
                         />
                         <HStack gap={2} hAlign="end">
                             <Button label="Cancel" variant="ghost" onClick={() => (setIsNoting(false), setNote(""))} />
                             <Button
-                                label="Send note"
+                                label="Send"
                                 variant="primary"
                                 isDisabled={!note.trim()}
                                 isLoading={addNote.isPending}

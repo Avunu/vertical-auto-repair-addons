@@ -93,6 +93,25 @@ export interface CatalogSearch {
     page?: number;
 }
 
+const jobMessagesRoute = createRoute({
+    getParentRoute: () => rootRoute,
+    path: "jobs/$jobId/messages",
+    params: jobParams,
+    loader: ({context, params}) =>
+        Promise.all([
+            context.queryClient.ensureQueryData(facade("job", {repair_id: params.jobId})),
+            context.queryClient.ensureQueryData(facade("messages", {repair_id: params.jobId})),
+        ]),
+    component: lazyRouteComponent(() => import("./routes/JobMessagesPage"), "JobMessagesPage"),
+});
+
+const messagesRoute = createRoute({
+    getParentRoute: () => rootRoute,
+    path: "messages",
+    loader: ({context}) => context.queryClient.ensureQueryData(facade("inbox", {})),
+    component: lazyRouteComponent(() => import("./routes/MessagesPage"), "MessagesPage"),
+});
+
 const catalogRoute = createRoute({
     getParentRoute: () => rootRoute,
     path: "jobs/$jobId/catalog",
@@ -168,6 +187,8 @@ const routeTree = rootRoute.addChildren([
     jobsRoute,
     jobRoute,
     partsRoute,
+    jobMessagesRoute,
+    messagesRoute,
     catalogRoute,
     inspectionsRoute,
     inspectionRoute,

@@ -140,6 +140,8 @@ class JobSummary(Schema):
     parts_total: int
     inspection_graded: int
     inspection_total: int
+    unread_messages: int
+    """Messages from the office on this job the current user hasn't read."""
 
 
 class Timer(Schema):
@@ -168,7 +170,8 @@ class JobDetail(JobSummary):
     """The job hub: everything one screen shows about a job."""
 
     internal_notes: str
-    """The order's Repair Notes as plain text; technicians' notes land here."""
+    """The order's Repair Notes as plain text: the office's own. Messages
+    between the shop and the office are ``messages``."""
     repair_request: str
     odometer_in: float
     odometer_unit: str
@@ -416,3 +419,67 @@ class Notice(Schema):
     """A change done; what to tell the technician."""
 
     message: str
+
+
+# -- the conversation with the office -----------------------------------------
+
+
+class MessageFile(Schema):
+    """A file on a message that isn't a photo."""
+
+    id: int
+    name: str
+    url: str
+
+
+class ShopMessage(Schema):
+    """One message in a job's conversation between the shop and the office."""
+
+    id: int
+    author: str
+    mine: bool
+    """Written by the current user."""
+    from_office: bool
+    """Written by someone who isn't a technician."""
+    date: AwareDatetime
+    body: str
+    """Plain text with its line breaks, never markup."""
+    photos: list[Photo]
+    files: list[MessageFile]
+    unread: bool
+    """Sent to the current user, and not yet read by them."""
+
+
+class Thread(Schema):
+    """A job's conversation, oldest message first."""
+
+    job_id: int
+    job_name: str
+    job_label: str
+    messages: list[ShopMessage]
+
+
+class Conversation(Schema):
+    """One job's conversation in the Messages list."""
+
+    job_id: int
+    job_name: str
+    job_label: str
+    last: ShopMessage
+    unread: int
+
+
+class Inbox(Schema):
+    """The technician's conversations, the most recent first."""
+
+    unread: int
+    """Unread messages across every job: the badge."""
+    conversations: list[Conversation]
+
+
+class PushKeys(Schema):
+    """A browser push subscription's keys, as ``PushSubscription.toJSON()``
+    gives them."""
+
+    p256dh: str
+    auth: str

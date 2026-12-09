@@ -39,7 +39,7 @@
       "type": "object"
     },
     "AddNoteMethod": {
-      "description": "Add a note to the job's Repair Notes. It is also posted to the\nchatter as a Technician Note, so who hears about it is the order's\nordinary follower settings.",
+      "description": "Send the office a message on a job (the timer tray's note).",
       "properties": {
         "params": {
           "$ref": "#/$defs/AddNoteParams"
@@ -484,6 +484,40 @@
       "title": "ConfirmInspectionParams",
       "type": "object"
     },
+    "Conversation": {
+      "additionalProperties": false,
+      "description": "One job's conversation in the Messages list.",
+      "properties": {
+        "job_id": {
+          "title": "Job Id",
+          "type": "integer"
+        },
+        "job_label": {
+          "title": "Job Label",
+          "type": "string"
+        },
+        "job_name": {
+          "title": "Job Name",
+          "type": "string"
+        },
+        "last": {
+          "$ref": "#/$defs/ShopMessage"
+        },
+        "unread": {
+          "title": "Unread",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "job_id",
+        "job_name",
+        "job_label",
+        "last",
+        "unread"
+      ],
+      "title": "Conversation",
+      "type": "object"
+    },
     "CreateInspectionMethod": {
       "description": "Start an inspection of the job's vehicle from a checklist template,\nat the odometer reading the technician reads off the dash.\n\nThe odometer is required: fleet_vehicle_inspection's inverse raises on\nan empty one.",
       "properties": {
@@ -800,6 +834,53 @@
         "severity"
       ],
       "title": "GradeParams",
+      "type": "object"
+    },
+    "Inbox": {
+      "additionalProperties": false,
+      "description": "The technician's conversations, the most recent first.",
+      "properties": {
+        "conversations": {
+          "items": {
+            "$ref": "#/$defs/Conversation"
+          },
+          "title": "Conversations",
+          "type": "array"
+        },
+        "unread": {
+          "description": "Unread messages across every job: the badge.",
+          "title": "Unread",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "unread",
+        "conversations"
+      ],
+      "title": "Inbox",
+      "type": "object"
+    },
+    "InboxMethod": {
+      "description": "The conversations of the technician's jobs and of every job they\nhave messages on, the most recent first.",
+      "properties": {
+        "params": {
+          "$ref": "#/$defs/InboxParams"
+        },
+        "result": {
+          "$ref": "#/$defs/Inbox"
+        }
+      },
+      "required": [
+        "params",
+        "result"
+      ],
+      "title": "InboxMethod",
+      "type": "object"
+    },
+    "InboxParams": {
+      "additionalProperties": false,
+      "properties": {},
+      "title": "InboxParams",
       "type": "object"
     },
     "InspectionDetail": {
@@ -1297,7 +1378,7 @@
           "type": "integer"
         },
         "internal_notes": {
-          "description": "The order's Repair Notes as plain text; technicians' notes land here.",
+          "description": "The order's Repair Notes as plain text: the office's own. Messages\nbetween the shop and the office are ``messages``.",
           "title": "Internal Notes",
           "type": "string"
         },
@@ -1423,6 +1504,11 @@
           "title": "Under Warranty",
           "type": "boolean"
         },
+        "unread_messages": {
+          "description": "Messages from the office on this job the current user hasn't read.",
+          "title": "Unread Messages",
+          "type": "integer"
+        },
         "vehicle": {
           "anyOf": [
             {
@@ -1453,6 +1539,7 @@
         "parts_total",
         "inspection_graded",
         "inspection_total",
+        "unread_messages",
         "internal_notes",
         "repair_request",
         "odometer_in",
@@ -1609,6 +1696,11 @@
           "title": "Timer Running",
           "type": "boolean"
         },
+        "unread_messages": {
+          "description": "Messages from the office on this job the current user hasn't read.",
+          "title": "Unread Messages",
+          "type": "integer"
+        },
         "vehicle": {
           "anyOf": [
             {
@@ -1638,7 +1730,8 @@
         "parts_done",
         "parts_total",
         "inspection_graded",
-        "inspection_total"
+        "inspection_total",
+        "unread_messages"
       ],
       "title": "JobSummary",
       "type": "object"
@@ -1668,6 +1761,37 @@
       "additionalProperties": false,
       "properties": {},
       "title": "JobsParams",
+      "type": "object"
+    },
+    "MarkReadMethod": {
+      "description": "Mark the job's messages to the current user read.",
+      "properties": {
+        "params": {
+          "$ref": "#/$defs/MarkReadParams"
+        },
+        "result": {
+          "$ref": "#/$defs/Thread"
+        }
+      },
+      "required": [
+        "params",
+        "result"
+      ],
+      "title": "MarkReadMethod",
+      "type": "object"
+    },
+    "MarkReadParams": {
+      "additionalProperties": false,
+      "properties": {
+        "repair_id": {
+          "title": "Repair Id",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "repair_id"
+      ],
+      "title": "MarkReadParams",
       "type": "object"
     },
     "Measurement": {
@@ -1723,6 +1847,62 @@
         "out_of_spec"
       ],
       "title": "Measurement",
+      "type": "object"
+    },
+    "MessageFile": {
+      "additionalProperties": false,
+      "description": "A file on a message that isn't a photo.",
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "integer"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "url": {
+          "title": "Url",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "url"
+      ],
+      "title": "MessageFile",
+      "type": "object"
+    },
+    "MessagesMethod": {
+      "description": "A job's conversation, the latest 200 messages, oldest first.",
+      "properties": {
+        "params": {
+          "$ref": "#/$defs/MessagesParams"
+        },
+        "result": {
+          "$ref": "#/$defs/Thread"
+        }
+      },
+      "required": [
+        "params",
+        "result"
+      ],
+      "title": "MessagesMethod",
+      "type": "object"
+    },
+    "MessagesParams": {
+      "additionalProperties": false,
+      "properties": {
+        "repair_id": {
+          "title": "Repair Id",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "repair_id"
+      ],
+      "title": "MessagesParams",
       "type": "object"
     },
     "Notice": {
@@ -1935,6 +2115,60 @@
       "title": "Photo",
       "type": "object"
     },
+    "PostMessageMethod": {
+      "description": "Send the office a message on a job, with photos (base64, bare or\nas ``data:`` URLs, downscaled by the app first).",
+      "properties": {
+        "params": {
+          "$ref": "#/$defs/PostMessageParams"
+        },
+        "result": {
+          "$ref": "#/$defs/Thread"
+        }
+      },
+      "required": [
+        "params",
+        "result"
+      ],
+      "title": "PostMessageMethod",
+      "type": "object"
+    },
+    "PostMessageParams": {
+      "additionalProperties": false,
+      "properties": {
+        "body": {
+          "default": "",
+          "maxLength": 10000,
+          "title": "Body",
+          "type": "string"
+        },
+        "photos": {
+          "anyOf": [
+            {
+              "items": {
+                "maxLength": 20000000,
+                "minLength": 1,
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Photos"
+        },
+        "repair_id": {
+          "title": "Repair Id",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "repair_id"
+      ],
+      "title": "PostMessageParams",
+      "type": "object"
+    },
     "Product": {
       "additionalProperties": false,
       "properties": {
@@ -1992,6 +2226,50 @@
       "title": "Product",
       "type": "object"
     },
+    "PushKeyMethod": {
+      "description": "The server's VAPID public key, to subscribe to push with.",
+      "properties": {
+        "params": {
+          "$ref": "#/$defs/PushKeyParams"
+        },
+        "result": {
+          "title": "Result",
+          "type": "string"
+        }
+      },
+      "required": [
+        "params",
+        "result"
+      ],
+      "title": "PushKeyMethod",
+      "type": "object"
+    },
+    "PushKeyParams": {
+      "additionalProperties": false,
+      "properties": {},
+      "title": "PushKeyParams",
+      "type": "object"
+    },
+    "PushKeys": {
+      "additionalProperties": false,
+      "description": "A browser push subscription's keys, as ``PushSubscription.toJSON()``\ngives them.",
+      "properties": {
+        "auth": {
+          "title": "Auth",
+          "type": "string"
+        },
+        "p256dh": {
+          "title": "P256Dh",
+          "type": "string"
+        }
+      },
+      "required": [
+        "p256dh",
+        "auth"
+      ],
+      "title": "PushKeys",
+      "type": "object"
+    },
     "Ref": {
       "additionalProperties": false,
       "description": "Any record shown by name.",
@@ -2010,6 +2288,47 @@
         "name"
       ],
       "title": "Ref",
+      "type": "object"
+    },
+    "RegisterPushMethod": {
+      "description": "Register this device for the current user's notifications: Odoo\npushes every message sent to them to it.",
+      "properties": {
+        "params": {
+          "$ref": "#/$defs/RegisterPushParams"
+        },
+        "result": {
+          "title": "Result",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "params",
+        "result"
+      ],
+      "title": "RegisterPushMethod",
+      "type": "object"
+    },
+    "RegisterPushParams": {
+      "additionalProperties": false,
+      "properties": {
+        "endpoint": {
+          "title": "Endpoint",
+          "type": "string"
+        },
+        "keys": {
+          "$ref": "#/$defs/PushKeys"
+        },
+        "vapid_public_key": {
+          "title": "Vapid Public Key",
+          "type": "string"
+        }
+      },
+      "required": [
+        "endpoint",
+        "keys",
+        "vapid_public_key"
+      ],
+      "title": "RegisterPushParams",
       "type": "object"
     },
     "RemovePhotoMethod": {
@@ -2091,6 +2410,9 @@
         "grade": {
           "$ref": "#/$defs/GradeMethod"
         },
+        "inbox": {
+          "$ref": "#/$defs/InboxMethod"
+        },
         "inspection": {
           "$ref": "#/$defs/InspectionMethod"
         },
@@ -2106,8 +2428,23 @@
         "jobs": {
           "$ref": "#/$defs/JobsMethod"
         },
+        "mark_read": {
+          "$ref": "#/$defs/MarkReadMethod"
+        },
+        "messages": {
+          "$ref": "#/$defs/MessagesMethod"
+        },
         "parts": {
           "$ref": "#/$defs/PartsMethod"
+        },
+        "post_message": {
+          "$ref": "#/$defs/PostMessageMethod"
+        },
+        "push_key": {
+          "$ref": "#/$defs/PushKeyMethod"
+        },
+        "register_push": {
+          "$ref": "#/$defs/RegisterPushMethod"
         },
         "remove_photo": {
           "$ref": "#/$defs/RemovePhotoMethod"
@@ -2154,6 +2491,9 @@
         "timesheets": {
           "$ref": "#/$defs/TimesheetsMethod"
         },
+        "unregister_push": {
+          "$ref": "#/$defs/UnregisterPushMethod"
+        },
         "update_attendance": {
           "$ref": "#/$defs/UpdateAttendanceMethod"
         },
@@ -2186,12 +2526,18 @@
         "find_job",
         "finish",
         "grade",
+        "inbox",
         "inspection",
         "inspection_line",
         "inspections",
         "job",
         "jobs",
+        "mark_read",
+        "messages",
         "parts",
+        "post_message",
+        "push_key",
+        "register_push",
         "remove_photo",
         "reset_part",
         "scan_part",
@@ -2207,6 +2553,7 @@
         "timer_stop",
         "timesheet",
         "timesheets",
+        "unregister_push",
         "update_attendance",
         "update_break",
         "update_job_break",
@@ -2621,6 +2968,72 @@
       "title": "ShiftParams",
       "type": "object"
     },
+    "ShopMessage": {
+      "additionalProperties": false,
+      "description": "One message in a job's conversation between the shop and the office.",
+      "properties": {
+        "author": {
+          "title": "Author",
+          "type": "string"
+        },
+        "body": {
+          "description": "Plain text with its line breaks, never markup.",
+          "title": "Body",
+          "type": "string"
+        },
+        "date": {
+          "format": "date-time",
+          "title": "Date",
+          "type": "string"
+        },
+        "files": {
+          "items": {
+            "$ref": "#/$defs/MessageFile"
+          },
+          "title": "Files",
+          "type": "array"
+        },
+        "from_office": {
+          "description": "Written by someone who isn't a technician.",
+          "title": "From Office",
+          "type": "boolean"
+        },
+        "id": {
+          "title": "Id",
+          "type": "integer"
+        },
+        "mine": {
+          "description": "Written by the current user.",
+          "title": "Mine",
+          "type": "boolean"
+        },
+        "photos": {
+          "items": {
+            "$ref": "#/$defs/Photo"
+          },
+          "title": "Photos",
+          "type": "array"
+        },
+        "unread": {
+          "description": "Sent to the current user, and not yet read by them.",
+          "title": "Unread",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "id",
+        "author",
+        "mine",
+        "from_office",
+        "date",
+        "body",
+        "photos",
+        "files",
+        "unread"
+      ],
+      "title": "ShopMessage",
+      "type": "object"
+    },
     "SplitTimesheetMethod": {
       "description": "Move the slice ``start``-``end`` of an entry to another job.\n\nThe slice may touch either end of the entry or sit inside it. The entry\nshrinks to what is left, and copies carry the slice (on the chosen job)\nand, for a slice inside, the tail after it (on the entry's job), so\ntogether they cover exactly the original time. The entry shrinks\n*first*: the no-overlap constraint is checked on every write.",
       "properties": {
@@ -2797,6 +3210,39 @@
         "options"
       ],
       "title": "TechSession",
+      "type": "object"
+    },
+    "Thread": {
+      "additionalProperties": false,
+      "description": "A job's conversation, oldest message first.",
+      "properties": {
+        "job_id": {
+          "title": "Job Id",
+          "type": "integer"
+        },
+        "job_label": {
+          "title": "Job Label",
+          "type": "string"
+        },
+        "job_name": {
+          "title": "Job Name",
+          "type": "string"
+        },
+        "messages": {
+          "items": {
+            "$ref": "#/$defs/ShopMessage"
+          },
+          "title": "Messages",
+          "type": "array"
+        }
+      },
+      "required": [
+        "job_id",
+        "job_name",
+        "job_label",
+        "messages"
+      ],
+      "title": "Thread",
       "type": "object"
     },
     "Timer": {
@@ -3267,6 +3713,38 @@
         "estimated_hours"
       ],
       "title": "TrayTimer",
+      "type": "object"
+    },
+    "UnregisterPushMethod": {
+      "description": "Stop pushing to this device.",
+      "properties": {
+        "params": {
+          "$ref": "#/$defs/UnregisterPushParams"
+        },
+        "result": {
+          "title": "Result",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "params",
+        "result"
+      ],
+      "title": "UnregisterPushMethod",
+      "type": "object"
+    },
+    "UnregisterPushParams": {
+      "additionalProperties": false,
+      "properties": {
+        "endpoint": {
+          "title": "Endpoint",
+          "type": "string"
+        }
+      },
+      "required": [
+        "endpoint"
+      ],
+      "title": "UnregisterPushParams",
       "type": "object"
     },
     "UpdateAttendanceMethod": {

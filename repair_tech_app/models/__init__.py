@@ -8,3 +8,5 @@ from . import account_analytic_line
 from . import hr_employee
 from . import res_config_settings
 from . import stock_move
+from . import repair_order
+from . import tech_messages

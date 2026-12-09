@@ -216,39 +216,6 @@ class TestJob(TechCase):
 
 
 @tagged("post_install", "-at_install")
-class TestNotes(TechCase):
-    def test_note_lands_in_the_repair_notes(self):
-        job = self.app.add_note(repair_id=self.repair.id, note="Rotors scored\nreplace")
-        self.assertIn("Rotors scored\nreplace", job["internal_notes"], "lines are kept")
-        self.assertTrue(job["internal_notes"].startswith("[Tina Technician] "))
-        self.assertIn("<br>", str(self.repair.internal_notes), "lines are kept")
-
-    def test_note_is_posted_as_a_technician_note(self):
-        self.app.add_note(repair_id=self.repair.id, note="Needs a tow")
-        message = self.repair.message_ids[:1]
-        self.assertEqual(
-            message.subtype_id,
-            self.env.ref("repair_tech_app.mt_repair_technician_note"),
-        )
-        self.assertIn("Needs a tow", message.body)
-
-    def test_note_by_a_technician_without_an_email(self):
-        """Nor a company email: the note still goes up."""
-        self.technician.email = False
-        self.company.email = False
-        self.app.add_note(repair_id=self.repair.id, note="Still fine")
-        self.assertIn("Still fine", self.repair.message_ids[:1].body)
-
-    def test_markup_is_escaped(self):
-        self.app.add_note(repair_id=self.repair.id, note="<script>x</script>")
-        self.assertNotIn("<script>", str(self.repair.internal_notes))
-
-    def test_empty_note(self):
-        with self.assertRaisesRegex(UserError, "empty"):
-            self.app.add_note(repair_id=self.repair.id, note="   ")
-
-
-@tagged("post_install", "-at_install")
 class TestSessionAndShift(TechCase):
     def test_session(self):
         session = self.app.session()

@@ -3,7 +3,7 @@
  * License AGPL-3.0 or later (https://www.gnu.org/licenses/agpl.html).
  *
  * The job hub: what the customer said, the services with their timers, the
- * notes, and the vehicle. Start and finish the repair from its header.
+ * way to the job's messages with the office, and the vehicle. Start and finish the repair from its header.
  */
 import {AlertDialog} from "@astryxdesign/core/AlertDialog";
 import {Badge} from "@astryxdesign/core/Badge";
@@ -16,7 +16,6 @@ import {Icon} from "@astryxdesign/core/Icon";
 import {List, ListItem} from "@astryxdesign/core/List";
 import {MetadataList, MetadataListItem} from "@astryxdesign/core/MetadataList";
 import {Text} from "@astryxdesign/core/Text";
-import {TextArea} from "@astryxdesign/core/TextArea";
 import {Timer} from "@astryxdesign/core/Timer";
 import {VStack} from "@astryxdesign/core/VStack";
 import {Grid} from "@astryxdesign/core/Grid";
@@ -93,7 +92,7 @@ export function JobPage() {
                 ) : null}
                 <Services job={job} onChange={keep} />
                 <Grid columns={{minWidth: 320, max: 2}} gap={4}>
-                    <Notes job={job} onChange={keep} />
+                    <Messages job={job} />
                     <VehicleCard job={job} />
                 </Grid>
             </VStack>
@@ -224,36 +223,33 @@ function ServiceHours({service}: {service: Service}) {
     );
 }
 
-function Notes({job, onChange}: {job: JobDetail; onChange: (job: JobDetail) => void}) {
-    const notify = useNotify();
-    const [note, setNote] = useState("");
-    const add = useFacadeMutation("add_note", {
-        onSuccess: (result) => {
-            onChange(result);
-            setNote("");
-            notify.done("Note added.");
-        },
-    });
+/** The office's own Repair Notes, and the way to the job's conversation. */
+function Messages({job}: {job: JobDetail}) {
+    const href = useHref();
     return (
         <Card>
             <VStack gap={3}>
-                <Heading level={2}>Notes</Heading>
-                {job.internal_notes ? (
-                    <Text textWrap="pretty" display="block" xstyle={styles.lines}>
-                        {job.internal_notes}
-                    </Text>
-                ) : (
-                    <Text type="supporting">No notes yet.</Text>
-                )}
-                <TextArea label="Add a note" value={note} onChange={setNote} rows={3} placeholder="What you found, what it needs…" />
+                <Heading level={2}>Messages</Heading>
+                <Text type="supporting">
+                    {job.unread_messages
+                        ? `${job.unread_messages} unread from the office.`
+                        : "Parts to order, a question, how it's going: message the office."}
+                </Text>
                 <HStack hAlign="end">
                     <Button
-                        label="Add note"
-                        isDisabled={!note.trim()}
-                        isLoading={add.isPending}
-                        onClick={() => add.mutate({repair_id: job.id, note}, {onError: notify.failed})}
+                        label={job.unread_messages ? "Read messages" : "Message the office"}
+                        variant={job.unread_messages ? "primary" : "secondary"}
+                        href={href({to: "/jobs/$jobId/messages", params: {jobId: job.id}})}
                     />
                 </HStack>
+                {job.internal_notes ? (
+                    <VStack gap={1}>
+                        <Heading level={3}>Repair notes</Heading>
+                        <Text textWrap="pretty" display="block" xstyle={styles.lines}>
+                            {job.internal_notes}
+                        </Text>
+                    </VStack>
+                ) : null}
             </VStack>
         </Card>
     );

@@ -6,3 +6,4 @@ from . import test_pwa
 from . import test_takeover
 from . import test_timers
 from . import test_timesheets
+from . import test_messages
