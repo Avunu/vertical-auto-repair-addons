@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- Copyright 2026 Avunu LLC (avu.nu)
+     License AGPL-3.0 or later (https://www.gnu.org/licenses/agpl.html). -->
+<odoo>
+    <!--
+        The office's review of the parts technicians created from the app:
+        price them (and move them to their category) right in the list, then
+        Mark Reviewed, which also prices the open quotes that carry them.
+    -->
+    <record id="view_product_template_tech_review_list" model="ir.ui.view">
+        <field name="name">product.template.list.tech.review</field>
+        <field name="model">product.template</field>
+        <field name="priority">100</field>
+        <field name="arch" type="xml">
+            <list editable="bottom" create="false">
+                <header>
+                    <button
+                        name="action_tech_mark_reviewed"
+                        type="object"
+                        string="Mark Reviewed"
+                        class="btn-primary"
+                    />
+                </header>
+                <field name="default_code" string="Part Number" />
+                <field name="name" />
+                <field name="categ_id" />
+                <field name="standard_price" string="Cost" />
+                <field name="list_price" string="Sales Price" />
+                <field name="tech_created_uid" />
+                <field name="create_date" string="Added" />
+                <field name="currency_id" column_invisible="True" />
+                <field name="cost_currency_id" column_invisible="True" />
+                <button
+                    name="action_tech_mark_reviewed"
+                    type="object"
+                    string="Mark Reviewed"
+                    icon="fa-check"
+                />
+            </list>
+        </field>
+    </record>
+
+    <record id="action_product_template_tech_review" model="ir.actions.act_window">
+        <field name="name">Parts to Review</field>
+        <field name="path">parts-to-review</field>
+        <field name="res_model">product.template</field>
+        <field name="view_mode">list,form</field>
+        <field name="view_id" ref="view_product_template_tech_review_list" />
+        <field name="domain">[("tech_to_review", "=", True)]</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">No new parts from the shop.</p>
+            <p>
+                When a technician adds a part that isn't in the catalog, it shows
+                here at no price. Set its price, then Mark Reviewed: the open
+                quotes that carry it are priced.
+            </p>
+        </field>
+    </record>
+
+    <menuitem
+        id="menu_product_template_tech_review"
+        name="Parts to Review"
+        parent="repair.menu_repair_order"
+        action="action_product_template_tech_review"
+        groups="stock.group_stock_user"
+        sequence="21"
+    />
+</odoo>

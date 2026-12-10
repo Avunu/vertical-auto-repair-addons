@@ -28,6 +28,8 @@ PositiveQuantity = Annotated[float, Field(gt=0)]
 Page = Annotated[int, Field(ge=1)]
 Note = Annotated[str, Field(max_length=10_000)]
 Code = Annotated[str, Field(min_length=1, max_length=200)]
+# A part's description, as a technician names a part the catalog lacks.
+PartName = Annotated[str, Field(min_length=1, max_length=200)]
 
 
 # -- who and what -------------------------------------------------------------

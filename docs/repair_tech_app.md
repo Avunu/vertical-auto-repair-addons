@@ -16,7 +16,7 @@ of the same app. Installing it over them takes their data along and uninstalls t
 | My Jobs         | Their own jobs, then those they can pick up: shared through an appointment type they are bookable for, or nobody's yet. Filter by plate, VIN, unit number, customer or work order; scan a work order, plate or VIN to open its job.                                                                     |
 | Job             | The customer's concern, each accepted service with a Start/Stop timer and the hours logged (theirs, everyone's, the estimate), the way to its messages and the office's Repair Notes, the vehicle. Start Repair and Finish.                                                                             |
 | Parts           | What the estimate expects and what has gone in: one tap for "used all", a decimal quantity with its lot or serial for the rest, Undo. Scan a part to find it on the job.                                                                                                                                |
-| Catalog         | Search by name, part number or barcode, filter by category, add a part to the job (and mark it used). It reaches the customer's quote, flagged as added by the technician, with a note on the order for the service advisor.                                                                            |
+| Catalog         | Search by name, part number or barcode, filter by category, add a part to the job (and mark it used). It reaches the customer's quote, flagged as added by the technician, with a note on the order for the service advisor. Not in the catalog: **Add a new part** (see below).                        |
 | Inspections     | The job's inspections; start one from a checklist at the odometer reading.                                                                                                                                                                                                                              |
 | Checklist, item | Items by category with their grades. Grading an item: measurements (out-of-spec flagged), the grade in the colours of the customer's report, conditions and recommended actions (the item's usual ones first), a note, photos. Saving moves on to the next ungraded item; complete once all are graded. |
 | Timesheets      | Their job time by day beside the clocked time. Correct an entry's times or job, move some of its time to another job, add a break to a day (it comes off every entry and clocked period it touches), move or remove a break, correct a clock-in.                                                        |
@@ -54,6 +54,29 @@ sides are internal notes on the order, so the customer never sees them.
   in their browser.
 - The Repair Notes field is the office's own again: the app shows it read-only, and no
   longer appends technicians' notes to it.
+
+## Parts that aren't in the catalog
+
+When a search finds nothing (or the part listed isn't the one), the catalog's **Add a
+new part** takes the part number off the box or the parts slip (what was searched for,
+when it has a digit), a description, the quantity, whether it's used already, and photos
+of the part or the slip.
+
+- A part number the catalog already has adds that part instead: the products' internal
+  references and their vendors' codes count, compared on letters and digits only
+  (`bp 100` is `BP-100`).
+- Otherwise the part is created: a purchasable good in **Added by the Shop**, at no
+  price, in the catalog at once (so the next technician finds it), and on the office's
+  **Repairs > Parts to Review** list. It goes on the job like any part added from the
+  app, and on its quote at no price.
+- The office gets a shop message about it, with the photos.
+- **Parts to Review**: set the part's price, cost and category in the list, then **Mark
+  Reviewed**: it leaves the list, and the open quotes that carry it at no price are
+  priced (warranty repairs stay at no price).
+- When the vendor's purchase order is matched to the repair order
+  (`repair_purchase_order_match`), its line takes the place of the same part already on
+  the job - same product or same part number - carrying over what was used. A created
+  part that no job uses any more is archived.
 
 ## Setup
 

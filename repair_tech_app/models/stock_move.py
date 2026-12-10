@@ -34,3 +34,20 @@ class StockMove(models.Model):
         if added:
             super(StockMove, added.sudo())._create_repair_sale_order_line()
         return super(StockMove, self - added)._create_repair_sale_order_line()
+
+    def unlink(self):
+        """A part a technician created that leaves its last job (the vendor's
+        own part took its place, or it was taken off) is archived: nothing
+        uses it, and the office no longer needs to review it."""
+        placeholders = self.product_id.filtered("product_tmpl_id.tech_to_review")
+        res = super().unlink()
+        for product in placeholders:
+            if (
+                not self.env["stock.move"]
+                .sudo()
+                .search_count([("product_id", "=", product.id)], limit=1)
+            ):
+                product.product_tmpl_id.sudo().write(
+                    {"active": False, "tech_to_review": False}
+                )
+        return res

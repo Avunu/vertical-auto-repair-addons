@@ -41,6 +41,7 @@ export interface RepairTechAppMethods {
   jobs: JobsMethod;
   mark_read: MarkReadMethod;
   messages: MessagesMethod;
+  new_part: NewPartMethod;
   parts: PartsMethod;
   post_message: PostMessageMethod;
   push_key: PushKeyMethod;
@@ -248,12 +249,7 @@ export interface Vehicle {
 }
 /**
  * Add a part from the catalog to the job; ``used`` records it as
- * installed straight away (untracked parts only).
- *
- * The part reaches the customer's quote, as core does for any part added
- * to a repair - on purpose. It is flagged as added by the technician and
- * a note on the order says so, so the service advisor sees what was added
- * on top of what the customer approved and decides what to bill.
+ * installed straight away (untracked parts only). See ``_add_part``.
  *
  * This interface was referenced by `RepairTechApp`'s JSON-Schema
  * via the `definition` "AddPartMethod".
@@ -1019,6 +1015,35 @@ export interface MessagesMethod {
  */
 export interface MessagesParams {
   repair_id: number;
+}
+/**
+ * Add a part that isn't in the catalog: by its description and the
+ * part number off the box or the parts slip, with photos of either.
+ *
+ * A part number the catalog already has (letters and digits compared,
+ * the vendors' numbers too) adds that part instead. Otherwise the part
+ * is created, in the catalog at once so nobody creates it twice, at no
+ * price and on the office's review list; the office gets a message
+ * about it, with the photos.
+ *
+ * This interface was referenced by `RepairTechApp`'s JSON-Schema
+ * via the `definition` "NewPartMethod".
+ */
+export interface NewPartMethod {
+  params: NewPartParams;
+  result: PartList;
+}
+/**
+ * This interface was referenced by `RepairTechApp`'s JSON-Schema
+ * via the `definition` "NewPartParams".
+ */
+export interface NewPartParams {
+  name: string;
+  part_number?: string | null;
+  photos?: string[] | null;
+  quantity?: number;
+  repair_id: number;
+  used?: boolean;
 }
 /**
  * The parts the job expects, and what has been used so far.

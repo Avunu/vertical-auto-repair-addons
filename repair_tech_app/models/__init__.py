@@ -10,3 +10,4 @@ from . import res_config_settings
 from . import stock_move
 from . import repair_order
 from . import tech_messages
+from . import product_template
