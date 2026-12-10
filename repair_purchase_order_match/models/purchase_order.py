@@ -18,6 +18,15 @@ CANDIDATE_LIMIT = 25
 CONFIRM_TOKEN_SCOPE = "repair_purchase_order_match-confirm"
 
 
+def _part_keys(product):
+    """A product's part numbers, as compared: its internal reference and
+    its vendors' codes, letters and digits only, in upper case."""
+    codes = [product.default_code] + product.seller_ids.mapped("product_code")
+    return {
+        key for code in codes if (key := re.sub(r"[^0-9A-Z]", "", (code or "").upper()))
+    }
+
+
 class PurchaseOrder(models.Model):
     _inherit = "purchase.order"
 
@@ -621,8 +630,11 @@ class PurchaseOrder(models.Model):
         previous = self._repair_remove_parts_from_other_repairs(repair)
         already_linked = repair.move_ids.created_purchase_line_ids.ids
         move_vals = self._prepare_repair_move_vals(repair, already_linked)
+        merged = self.env["product.product"]
         if move_vals:
-            self.env["stock.move"].create(move_vals)
+            merged = self._repair_merge_shop_parts(
+                repair, self.env["stock.move"].create(move_vals)
+            )
 
         choose_link = self._repair_match_choose_link()
         if automatic:
@@ -646,6 +658,15 @@ class PurchaseOrder(models.Model):
             "Every part on the purchase order was added to the repair order's parts "
             "list."
         )
+        if merged:
+            parts = Markup("{} {}").format(
+                parts,
+                _(
+                    "It took the place of the same part already on the list, "
+                    "not yet from a purchase order: %s.",
+                    ", ".join(merged.mapped("display_name")),
+                ),
+            )
         moved = Markup("")
         if previous:
             moved = Markup(" {}").format(
@@ -671,6 +692,53 @@ class PurchaseOrder(models.Model):
         # Matched, by whatever route: whoever was asked to match it has
         # nothing left to do.
         self._edi_clear_notices()
+
+    def _repair_merge_shop_parts(self, repair, new_moves):
+        """Merge the parts this purchase order just added with the same parts
+        already on the repair order that no purchase order supplied yet
+        (typically a technician's, added from the shop with the number off
+        the parts slip), so that a part isn't listed - and billed - twice.
+
+        The same part is the same product, or the same part number: the
+        products' internal references and vendor codes, compared on letters
+        and digits. The purchase order's line stays, linked to its purchase
+        line, with what was already used of the other carried over (untracked
+        parts); the other is taken off, and its quote line too while the quote
+        is not confirmed. Returns the products taken off.
+        """
+        others = repair.move_ids.filtered(
+            lambda move: move.repair_line_type == "add"
+            and move.state not in ("done", "cancel")
+            and not move.created_purchase_line_ids
+        )
+        replaced = self.env["product.product"]
+        for move in new_moves:
+            keys = _part_keys(move.product_id)
+            same = others.filtered(
+                lambda other, move=move, keys=keys: other.product_id == move.product_id
+                or keys & _part_keys(other.product_id)
+            )[:1]
+            if not same:
+                continue
+            others -= same
+            if same.picked and same.quantity and move.product_id.tracking == "none":
+                quantity = same.quantity
+                if same.product_uom.category_id == move.product_uom.category_id:
+                    quantity = same.product_uom._compute_quantity(
+                        quantity, move.product_uom
+                    )
+                move.quantity = quantity
+                move.picked = True
+            sale_line = same.sale_line_id
+            replaced |= same.product_id
+            same.unlink()
+            if (
+                sale_line.exists()
+                and sale_line.order_id.state in ("draft", "sent")
+                and not sale_line.invoice_lines
+            ):
+                sale_line.unlink()
+        return replaced
 
     def _repair_match_post_on_repair(self, repair, body, purchase_order=None, **kwargs):
         """Post `body` on the repair order's chatter as an *internal note*
