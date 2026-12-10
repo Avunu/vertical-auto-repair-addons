@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- Copyright 2026 Avunu LLC (avu.nu)
+     License AGPL-3.0 or later (https://www.gnu.org/licenses/agpl.html). -->
+<odoo noupdate="1">
+    <!-- Where a part a technician creates from the app lands, until the
+         office moves it to its own category. -->
+    <record id="product_category_shop_added" model="product.category">
+        <field name="name">Added by the Shop</field>
+    </record>
+</odoo>

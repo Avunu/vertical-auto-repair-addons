@@ -76,7 +76,7 @@
       "type": "object"
     },
     "AddPartMethod": {
-      "description": "Add a part from the catalog to the job; ``used`` records it as\ninstalled straight away (untracked parts only).\n\nThe part reaches the customer's quote, as core does for any part added\nto a repair - on purpose. It is flagged as added by the technician and\na note on the order says so, so the service advisor sees what was added\non top of what the customer approved and decides what to bill.",
+      "description": "Add a part from the catalog to the job; ``used`` records it as\ninstalled straight away (untracked parts only). See ``_add_part``.",
       "properties": {
         "params": {
           "$ref": "#/$defs/AddPartParams"
@@ -1905,6 +1905,86 @@
       "title": "MessagesParams",
       "type": "object"
     },
+    "NewPartMethod": {
+      "description": "Add a part that isn't in the catalog: by its description and the\npart number off the box or the parts slip, with photos of either.\n\nA part number the catalog already has (letters and digits compared,\nthe vendors' numbers too) adds that part instead. Otherwise the part\nis created, in the catalog at once so nobody creates it twice, at no\nprice and on the office's review list; the office gets a message\nabout it, with the photos.",
+      "properties": {
+        "params": {
+          "$ref": "#/$defs/NewPartParams"
+        },
+        "result": {
+          "$ref": "#/$defs/PartList"
+        }
+      },
+      "required": [
+        "params",
+        "result"
+      ],
+      "title": "NewPartMethod",
+      "type": "object"
+    },
+    "NewPartParams": {
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "maxLength": 200,
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "part_number": {
+          "anyOf": [
+            {
+              "maxLength": 200,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Part Number"
+        },
+        "photos": {
+          "anyOf": [
+            {
+              "items": {
+                "maxLength": 20000000,
+                "minLength": 1,
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Photos"
+        },
+        "quantity": {
+          "default": 1.0,
+          "exclusiveMinimum": 0,
+          "title": "Quantity",
+          "type": "number"
+        },
+        "repair_id": {
+          "title": "Repair Id",
+          "type": "integer"
+        },
+        "used": {
+          "default": false,
+          "title": "Used",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "repair_id",
+        "name"
+      ],
+      "title": "NewPartParams",
+      "type": "object"
+    },
     "Notice": {
       "additionalProperties": false,
       "description": "A change done; what to tell the technician.",
@@ -2434,6 +2514,9 @@
         "messages": {
           "$ref": "#/$defs/MessagesMethod"
         },
+        "new_part": {
+          "$ref": "#/$defs/NewPartMethod"
+        },
         "parts": {
           "$ref": "#/$defs/PartsMethod"
         },
@@ -2534,6 +2617,7 @@
         "jobs",
         "mark_read",
         "messages",
+        "new_part",
         "parts",
         "post_message",
         "push_key",

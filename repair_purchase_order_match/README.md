@@ -32,6 +32,15 @@ part numbers to exactly match what the repair order's parts list already has ent
   (the vendor's own order number belongs in Vendor Reference and is not used for
   matching). If the number names a repair order that is already done or cancelled,
   nothing is added and the chatter says so.
+- **The same part already on the job.** A part on the repair order that no purchase
+  order supplied yet (typically one a technician added from the shop, with the number
+  off the parts slip) and that is the same part as one of the purchase order's lines -
+  the same product, or the same part number: internal references and vendor codes,
+  compared on letters and digits only - is merged with it rather than listed twice. The
+  purchase order's line stays, with what was already used of the other carried over
+  (untracked parts), and the other is taken off, with its line on the quote while the
+  quote isn't confirmed. The chatter names the parts it replaced. Moving the purchase
+  order to a different repair order later doesn't bring them back.
 - **Choosing a different repair order.** Every link message in the chatter (automatic or
   confirmed) ends with _Not the right repair order? Choose a different one._ That opens
   the list of open repair orders; clicking one links the purchase order to it and

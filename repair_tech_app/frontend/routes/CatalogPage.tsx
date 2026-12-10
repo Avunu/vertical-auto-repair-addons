@@ -3,8 +3,9 @@
  * License AGPL-3.0 or later (https://www.gnu.org/licenses/agpl.html).
  *
  * The parts catalog, for a job: search by name, part number or barcode,
- * narrow by category, and add what was installed. The search lives in the
- * URL, so Back returns to the same results.
+ * narrow by category, and add what was installed - or, when it isn't there,
+ * a new part. The search lives in the URL, so Back returns to the same
+ * results.
  */
 import {EmptyState} from "@astryxdesign/core/EmptyState";
 import {HStack} from "@astryxdesign/core/HStack";
@@ -16,13 +17,16 @@ import {Text} from "@astryxdesign/core/Text";
 import {TextInput} from "@astryxdesign/core/TextInput";
 import {VStack} from "@astryxdesign/core/VStack";
 import {Badge} from "@astryxdesign/core/Badge";
+import {Button} from "@astryxdesign/core/Button";
+import {Icon} from "@astryxdesign/core/Icon";
+import {PlusIcon} from "@heroicons/react/24/outline";
 import {keepPreviousData, useQuery, useSuspenseQuery} from "@tanstack/react-query";
 import {getRouteApi} from "@tanstack/react-router";
 import {useDeferredValue, useEffect, useState} from "react";
-import type {CatalogProduct} from "../api/api";
+import type {CatalogProduct, PartList} from "../api/api";
 import {useHref} from "../components/links";
 import {Page} from "../components/Page";
-import {AddPartDialog} from "../components/PartDialogs";
+import {AddPartDialog, NewPartDialog} from "../components/PartDialogs";
 import {useScanHandler} from "../components/scan";
 import {facade, useCacheWriter} from "../data/queries";
 import {compact} from "../lib/compact";
@@ -40,6 +44,12 @@ export function CatalogPage() {
     const [text, setText] = useState(search.q ?? "");
     const typed = useDeferredValue(text);
     const [adding, setAdding] = useState<CatalogProduct | null>(null);
+    const [creating, setCreating] = useState(false);
+    const onAdded = (list: PartList): void => {
+        writeCache("parts", {repair_id: jobId}, list);
+        void navigate({to: "/jobs/$jobId/parts", params: {jobId}, search: {}});
+    };
+    const newPart = <Button label="Add a new part" variant="secondary" icon={<Icon icon={PlusIcon} />} onClick={() => setCreating(true)} />;
 
     // The URL follows the typing (replace: one Back leaves the catalog).
     useEffect(() => {
@@ -100,7 +110,11 @@ export function CatalogPage() {
                 {!data ? (
                     <Spinner label="Searching" />
                 ) : data.records.length === 0 ? (
-                    <EmptyState title="No parts found" description={search.q ? `Nothing matches “${search.q}”.` : "This category is empty."} />
+                    <EmptyState
+                        title="No parts found"
+                        description={search.q ? `Nothing matches “${search.q}”. Not in the catalog? Add it as a new part.` : "This category is empty."}
+                        actions={newPart}
+                    />
                 ) : (
                     <>
                         <List hasDividers edge="flush" density="spacious">
@@ -119,8 +133,11 @@ export function CatalogPage() {
                                 />
                             ))}
                         </List>
-                        <HStack hAlign="between" vAlign="center">
-                            <Text type="supporting">{`${data.total} parts`}</Text>
+                        <HStack hAlign="between" vAlign="center" wrap="wrap" gap={2}>
+                            <HStack gap={3} vAlign="center">
+                                <Text type="supporting">{`${data.total} parts`}</Text>
+                                {newPart}
+                            </HStack>
                             <Pagination
                                 page={data.page}
                                 pageSize={data.page_size}
@@ -137,12 +154,10 @@ export function CatalogPage() {
                     repairId={jobId}
                     product={adding}
                     onClose={() => setAdding(null)}
-                    onAdded={(list) => {
-                        writeCache("parts", {repair_id: jobId}, list);
-                        void navigate({to: "/jobs/$jobId/parts", params: {jobId}, search: {}});
-                    }}
+                    onAdded={onAdded}
                 />
             ) : null}
+            {creating ? <NewPartDialog repairId={jobId} search={search.q ?? ""} onClose={() => setCreating(false)} onAdded={onAdded} /> : null}
         </Page>
     );
 }

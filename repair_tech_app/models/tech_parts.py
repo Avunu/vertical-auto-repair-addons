@@ -1,6 +1,8 @@
 # Copyright 2026 Avunu LLC (avu.nu)
 # License AGPL-3.0 or later (https://www.gnu.org/licenses/agpl.html).
 
+import re
+
 from odoo import Command, _, models
 from odoo.exceptions import UserError
 from odoo.osv import expression
@@ -15,12 +17,20 @@ from ..schemas import (
     Page,
     Part,
     PartList,
+    PartName,
     PartScan,
     PositiveQuantity,
     Product,
     Quantity,
 )
 from .repair_tech_app import EDITABLE_REPAIR_STATES, _selection_label
+from .tech_inspections import ImageData
+
+
+def _part_number_key(code):
+    """A part number as it is compared: letters and digits only, upper
+    case ("ab-123 4" names AB1234)."""
+    return re.sub(r"[^0-9A-Z]", "", (code or "").upper())
 
 
 # One facade model, split by screen across files on purpose.
@@ -218,19 +228,125 @@ class RepairTechApp(models.AbstractModel):
         used: bool = False,
     ) -> PartList:
         """Add a part from the catalog to the job; ``used`` records it as
-        installed straight away (untracked parts only).
+        installed straight away (untracked parts only). See ``_add_part``."""
+        repair = self._get_job(repair_id)
+        self._check_can_add_part(repair)
+        product = self.env["product.product"].browse(product_id).exists()
+        if not product:
+            raise UserError(_("That part no longer exists."))
+        self._add_part(repair, product, quantity, used)
+        return self._part_list(repair)
+
+    @facade
+    def new_part(
+        self,
+        repair_id: int,
+        name: PartName,
+        part_number: Code | None = None,
+        quantity: PositiveQuantity = 1.0,
+        used: bool = False,
+        photos: list[ImageData] | None = None,
+    ) -> PartList:
+        """Add a part that isn't in the catalog: by its description and the
+        part number off the box or the parts slip, with photos of either.
+
+        A part number the catalog already has (letters and digits compared,
+        the vendors' numbers too) adds that part instead. Otherwise the part
+        is created, in the catalog at once so nobody creates it twice, at no
+        price and on the office's review list; the office gets a message
+        about it, with the photos.
+        """
+        repair = self._get_job(repair_id)
+        self._check_can_add_part(repair)
+        name = name.strip()
+        part_number = (part_number or "").strip()
+        if not name:
+            raise UserError(_("Describe the part."))
+        product = self._product_from_part_number(part_number)
+        if product:
+            self._add_part(repair, product, quantity, used)
+            if photos:
+                self._post_shop_message(
+                    repair, _("Photos of %s.", product.display_name), photos
+                )
+            return self._part_list(repair)
+        product = (
+            self.env["product.product"]
+            .sudo()
+            .create(
+                {
+                    "name": name,
+                    "default_code": part_number or False,
+                    "type": "consu",
+                    "purchase_ok": True,
+                    "sale_ok": True,
+                    "list_price": 0.0,
+                    "categ_id": self.env.ref(
+                        "repair_tech_app.product_category_shop_added"
+                    ).id,
+                    "tech_to_review": True,
+                    "tech_created_uid": self.env.uid,
+                }
+            )
+        )
+        product = product.with_env(self.env)
+        self._add_part(repair, product, quantity, used, log=False)
+        self._post_shop_message(
+            repair,
+            _(
+                "I added a part that wasn't in the catalog: %(qty)s x %(product)s. "
+                "It's on the job at no price until it's reviewed.",
+                qty=f"{quantity:g}",
+                product=product.display_name,
+            ),
+            photos or [],
+        )
+        return self._part_list(repair)
+
+    def _check_can_add_part(self, repair):
+        if repair.state not in EDITABLE_REPAIR_STATES:
+            raise UserError(_("%s is closed; its parts can't change.", repair.name))
+
+    def _product_from_part_number(self, part_number):
+        """The catalog's part with this part number (its own, or a vendor's),
+        compared on letters and digits."""
+        key = _part_number_key(part_number)
+        if not key:
+            return self.env["product.product"]
+        # Normalised in SQL: no index helps, but the catalog is a few
+        # thousand parts and this runs once per new part.
+        self.env.cr.execute(
+            """
+            SELECT id FROM product_product
+             WHERE upper(regexp_replace(default_code, '[^0-9A-Za-z]', '', 'g'))
+                 = %(key)s
+             UNION
+            SELECT pp.id FROM product_supplierinfo si
+              JOIN product_product pp
+                ON pp.id = si.product_id
+                OR (si.product_id IS NULL
+                    AND pp.product_tmpl_id = si.product_tmpl_id)
+             WHERE upper(regexp_replace(si.product_code, '[^0-9A-Za-z]', '', 'g'))
+                 = %(key)s
+            """,
+            {"key": key},
+        )
+        ids = [row[0] for row in self.env.cr.fetchall()]
+        # search, not browse: only the active parts the user can see.
+        return self.env["product.product"].search(
+            [("id", "in", ids), ("type", "=", "consu"), ("purchase_ok", "=", True)],
+            limit=1,
+        )
+
+    def _add_part(self, repair, product, quantity, used, log=True):
+        """The part on the job as the technician's, used if they say so
+        (untracked parts only).
 
         The part reaches the customer's quote, as core does for any part added
         to a repair - on purpose. It is flagged as added by the technician and
         a note on the order says so, so the service advisor sees what was added
         on top of what the customer approved and decides what to bill.
         """
-        repair = self._get_job(repair_id)
-        if repair.state not in EDITABLE_REPAIR_STATES:
-            raise UserError(_("%s is closed; its parts can't change.", repair.name))
-        product = self.env["product.product"].browse(product_id).exists()
-        if not product:
-            raise UserError(_("That part no longer exists."))
         move = self.env["stock.move"].create(
             {
                 "repair_id": repair.id,
@@ -242,24 +358,26 @@ class RepairTechApp(models.AbstractModel):
                 "tech_added_uid": self.env.uid,
             }
         )
-        body = _(
-            "%(user)s added %(qty)s x %(product)s from the technician app.",
-            user=self.env.user.display_name,
-            qty=f"{quantity:g}",
-            product=product.display_name,
-        )
-        if repair.sale_order_id:
-            body += " " + _(
-                "It was added to quotation %(order)s: review it before invoicing.",
-                order=repair.sale_order_id.name,
+        if log:
+            body = _(
+                "%(user)s added %(qty)s x %(product)s from the technician app.",
+                user=self.env.user.display_name,
+                qty=f"{quantity:g}",
+                product=product.display_name,
             )
-        # _message_log, not message_post: the latter wants the author's email
-        # address, and a technician without one must still be able to add the
-        # part they installed. Nothing is emailed; it is a log note.
-        repair._message_log(body=body)
+            if repair.sale_order_id:
+                body += " " + _(
+                    "It was added to quotation %(order)s: review it before invoicing.",
+                    order=repair.sale_order_id.name,
+                )
+            # _message_log, not message_post: the latter wants the author's
+            # email address, and a technician without one must still be able
+            # to add the part they installed. Nothing is emailed; it is a log
+            # note.
+            repair._message_log(body=body)
         if used and product.tracking == "none":
             self._set_move_quantity(move, quantity)
-        return self._part_list(repair)
+        return move
 
     # ------------------------------------------------------------------
     # Record -> schema

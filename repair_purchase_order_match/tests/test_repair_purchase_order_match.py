@@ -293,6 +293,101 @@ class TestRepairPurchaseOrderMatch(TransactionCase):
         self.assertIn(repair, po._get_linked_repair_orders())
 
     # ----------------------------------------------------------
+    # Merging with the parts already on the repair order
+    # ----------------------------------------------------------
+
+    def _shop_part(self, repair, product, qty=1.0, used=True):
+        """A part the shop put on the job itself, no purchase order behind it."""
+        move = self.env["stock.move"].create(
+            {
+                "repair_id": repair.id,
+                "repair_line_type": "add",
+                "product_id": product.id,
+                "product_uom_qty": qty,
+                "product_uom": self.unit.id,
+            }
+        )
+        if used:
+            move.quantity = qty
+            move.picked = True
+        return move
+
+    def _confirmed_repair(self):
+        repair = self._make_repair()
+        repair.action_validate()
+        return repair
+
+    def test_link_merges_the_same_part_by_part_number(self):
+        """The shop's "bp-77" is the vendor's BP77: one line, the vendor's,
+        with what the shop used."""
+        self.part_a.default_code = "BP77"
+        placeholder = self.env["product.product"].create(
+            {"name": "Brake pads", "type": "consu", "default_code": "bp-77"}
+        )
+        repair = self._confirmed_repair()
+        self._shop_part(repair, placeholder)
+        po = self._make_po([(self.part_a, 2.0)])
+
+        po._link_to_repair_order(repair)
+
+        parts = self._parts_on(repair)
+        self.assertEqual(parts.product_id, self.part_a)
+        self.assertEqual(parts.created_purchase_line_ids, po.order_line)
+        self.assertEqual(parts.product_uom_qty, 2.0)
+        self.assertEqual(parts.quantity, 1.0)
+        self.assertTrue(parts.picked)
+        self.assertIn("took the place", repair.message_ids[:1].body)
+
+    def test_link_merges_by_the_vendor_code(self):
+        self.env["product.supplierinfo"].create(
+            {
+                "partner_id": self.vendor.id,
+                "product_tmpl_id": self.part_a.product_tmpl_id.id,
+                "product_code": "NAPA 1234",
+            }
+        )
+        placeholder = self.env["product.product"].create(
+            {"name": "Pads", "type": "consu", "default_code": "napa-1234"}
+        )
+        repair = self._confirmed_repair()
+        self._shop_part(repair, placeholder, used=False)
+
+        self._make_po()._link_to_repair_order(repair)
+
+        self.assertEqual(self._parts_on(repair).product_id, self.part_a)
+
+    def test_link_merges_the_same_product(self):
+        repair = self._confirmed_repair()
+        self._shop_part(repair, self.part_a)
+
+        self._make_po()._link_to_repair_order(repair)
+
+        self.assertEqual(len(self._parts_on(repair)), 1)
+
+    def test_link_takes_the_merged_part_off_the_quote(self):
+        repair = self._confirmed_repair()
+        order = self.env["sale.order"].create({"partner_id": self.customer.id})
+        repair.sale_order_id = order
+        self._shop_part(repair, self.part_a)
+        self.assertEqual(len(order.order_line), 1)
+
+        self._make_po()._link_to_repair_order(repair)
+
+        self.assertEqual(len(order.order_line), 1)
+        self.assertEqual(order.order_line.move_ids, self._parts_on(repair))
+
+    def test_link_leaves_other_parts_alone(self):
+        other = self.env["product.product"].create(
+            {"name": "Rotor", "type": "consu", "default_code": "RT-1"}
+        )
+        repair = self._confirmed_repair()
+        self._shop_part(repair, other)
+
+        self._make_po()._link_to_repair_order(repair)
+
+        self.assertEqual(self._parts_on(repair).product_id, other | self.part_a)
+
+    # ----------------------------------------------------------
     # PO number -> repair order (automatic link)
     # ----------------------------------------------------------
 
