@@ -238,7 +238,8 @@ class PartList(Schema):
 
 
 class PartScan(Schema):
-    """What a scanned code is: a part on the job, or a product to add."""
+    """What a scanned code is: a part on the job, a product to add, or -
+    both empty - nothing the catalog knows, to add as a new part."""
 
     move_id: int | None
     """The job's part with that product, when it has one."""

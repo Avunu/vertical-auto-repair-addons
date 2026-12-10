@@ -77,7 +77,7 @@ export function Shell() {
                 notify.failed(error);
             }
         })();
-    });
+    }, {fallback: true});
 
     const banner = !online ? (
         <Banner

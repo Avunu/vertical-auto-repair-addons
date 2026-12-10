@@ -132,3 +132,38 @@ class TestNewParts(TechCase):
         product.product_tmpl_id.action_tech_mark_reviewed()
         self.repair.move_ids.filtered(lambda m: m.product_id == product).unlink()
         self.assertTrue(product.active)
+
+    def test_keeps_the_scanned_barcode(self):
+        """Added from a scan, the part has the barcode: the next scan finds it."""
+        self.new_part(barcode="0012345678905")
+        product = self.env["product.product"].search(
+            [("barcode", "=", "0012345678905")]
+        )
+        self.assertTrue(product.tech_to_review)
+        scan = self.app.scan_part(repair_id=self.repair.id, code="0012345678905")
+        self.assertTrue(scan["move_id"])
+
+    def test_a_known_barcode_adds_that_part(self):
+        self.other_part.barcode = "0099887766554"
+        before = self.env["product.product"].search_count([])
+        result = self.new_part(barcode="0099887766554")
+        self.assertEqual(self.env["product.product"].search_count([]), before)
+        self.added(result, self.other_part)
+
+    def test_an_archived_new_part_comes_back_for_review(self):
+        self.new_part(barcode="0012345678905")
+        product = self.env["product.product"].search(
+            [("barcode", "=", "0012345678905")]
+        )
+        self.repair.move_ids.filtered(lambda m: m.product_id == product).unlink()
+        self.assertFalse(product.active)
+        result = self.new_part(barcode="0012345678905")
+        self.added(result, product)
+        self.assertTrue(product.active)
+        self.assertTrue(product.tech_to_review)
+
+    def test_a_part_the_office_archived_stays_archived(self):
+        self.other_part.write({"barcode": "0099887766554", "active": False})
+        with self.assertRaisesRegex(UserError, "archived"):
+            self.new_part(barcode="0099887766554")
+        self.assertFalse(self.other_part.active)

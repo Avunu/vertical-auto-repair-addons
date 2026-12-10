@@ -4,7 +4,8 @@
  *
  * The parts catalog, for a job: search by name, part number or barcode,
  * narrow by category, and add what was installed - or, when it isn't there,
- * a new part. The search lives in the URL, so Back returns to the same
+ * a new part (a scanned code that found nothing becomes its barcode, as
+ * does a retail barcode a hardware scanner typed into the search). The search lives in the URL, so Back returns to the same
  * results.
  */
 import {EmptyState} from "@astryxdesign/core/EmptyState";
@@ -26,7 +27,7 @@ import {useDeferredValue, useEffect, useState} from "react";
 import type {CatalogProduct, PartList} from "../api/api";
 import {useHref} from "../components/links";
 import {Page} from "../components/Page";
-import {AddPartDialog, NewPartDialog} from "../components/PartDialogs";
+import {AddPartDialog, isRetailBarcode, NewPartDialog} from "../components/PartDialogs";
 import {useScanHandler} from "../components/scan";
 import {facade, useCacheWriter} from "../data/queries";
 import {compact} from "../lib/compact";
@@ -45,11 +46,13 @@ export function CatalogPage() {
     const typed = useDeferredValue(text);
     const [adding, setAdding] = useState<CatalogProduct | null>(null);
     const [creating, setCreating] = useState(false);
+    // The last scanned code: searched for and not found, it is the new part's barcode.
+    const [scanned, setScanned] = useState<string | null>(null);
     const onAdded = (list: PartList): void => {
         writeCache("parts", {repair_id: jobId}, list);
         void navigate({to: "/jobs/$jobId/parts", params: {jobId}, search: {}});
     };
-    const newPart = <Button label="Add a new part" variant="secondary" icon={<Icon icon={PlusIcon} />} onClick={() => setCreating(true)} />;
+    const newPart = <Button label="Add a new part" variant="primary" icon={<Icon icon={PlusIcon} />} onClick={() => setCreating(true)} />;
 
     // The URL follows the typing (replace: one Back leaves the catalog).
     useEffect(() => {
@@ -59,7 +62,11 @@ export function CatalogPage() {
         }
     }, [typed, search.q, navigate]);
     // A scan searches for the code.
-    useScanHandler((code) => setText(code));
+    useScanHandler((code) => {
+        setScanned(code);
+        setText(code);
+    });
+    const barcode = scanned !== null && scanned === search.q ? scanned : search.q && isRetailBarcode(search.q) ? search.q : undefined;
 
     const params = {
         ...(search.q ? {search: search.q} : {}),
@@ -74,6 +81,7 @@ export function CatalogPage() {
             subtitle="Tap a part to add it to the job"
             backHref={href({to: "/jobs/$jobId/parts", params: {jobId}})}
             backLabel="Parts"
+            actions={newPart}
             toolbar={
                 <HStack gap={2} wrap="wrap" vAlign="end">
                     <TextInput
@@ -112,7 +120,13 @@ export function CatalogPage() {
                 ) : data.records.length === 0 ? (
                     <EmptyState
                         title="No parts found"
-                        description={search.q ? `Nothing matches “${search.q}”. Not in the catalog? Add it as a new part.` : "This category is empty."}
+                        description={
+                            barcode
+                                ? `Nothing in the catalog has barcode ${barcode}. Add it as a new part, and the next scan finds it.`
+                                : search.q
+                                  ? `Nothing matches “${search.q}”. Not in the catalog? Add it as a new part.`
+                                  : "This category is empty."
+                        }
                         actions={newPart}
                     />
                 ) : (
@@ -134,10 +148,7 @@ export function CatalogPage() {
                             ))}
                         </List>
                         <HStack hAlign="between" vAlign="center" wrap="wrap" gap={2}>
-                            <HStack gap={3} vAlign="center">
-                                <Text type="supporting">{`${data.total} parts`}</Text>
-                                {newPart}
-                            </HStack>
+                            <Text type="supporting">{`${data.total} parts`}</Text>
                             <Pagination
                                 page={data.page}
                                 pageSize={data.page_size}
@@ -157,7 +168,7 @@ export function CatalogPage() {
                     onAdded={onAdded}
                 />
             ) : null}
-            {creating ? <NewPartDialog repairId={jobId} search={search.q ?? ""} onClose={() => setCreating(false)} onAdded={onAdded} /> : null}
+            {creating ? <NewPartDialog repairId={jobId} {...(barcode ? {barcode} : {search: search.q ?? ""})} onClose={() => setCreating(false)} onAdded={onAdded} /> : null}
         </Page>
     );
 }

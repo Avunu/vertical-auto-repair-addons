@@ -48,16 +48,17 @@ class RepairTechApp(models.AbstractModel):
 
     @facade
     def scan_part(self, repair_id: int, code: Code) -> PartScan:
-        """What a scanned barcode is: one of the job's parts, or a product the
-        job doesn't have yet (to offer adding it). Matches the barcode, then
-        the internal reference, then a lot or serial number."""
+        """What a scanned barcode is: one of the job's parts, a product the
+        job doesn't have yet (to offer adding it), or neither (to offer adding
+        it as a new part). Matches the barcode, then the internal reference,
+        then a lot or serial number."""
         repair = self._get_job(repair_id)
         code = code.strip()
         products = self._products_from_code(code)
         if not products:
             products = self._lots_from_code(code).product_id
         if not products:
-            raise UserError(_("No part matches %s.", code))
+            return PartScan(move_id=None, product=None)
         # An internal reference or a lot number needn't be unique: the job's
         # own part wins over a namesake from the catalogue.
         move = self._job_parts(repair).filtered(lambda m: m.product_id in products)[:1]
@@ -246,23 +247,28 @@ class RepairTechApp(models.AbstractModel):
         quantity: PositiveQuantity = 1.0,
         used: bool = False,
         photos: list[ImageData] | None = None,
+        barcode: Code | None = None,
     ) -> PartList:
         """Add a part that isn't in the catalog: by its description and the
-        part number off the box or the parts slip, with photos of either.
+        part number off the box or the parts slip, with photos of either, and
+        the barcode when it was scanned, so the next scan finds it.
 
-        A part number the catalog already has (letters and digits compared,
-        the vendors' numbers too) adds that part instead. Otherwise the part
-        is created, in the catalog at once so nobody creates it twice, at no
-        price and on the office's review list; the office gets a message
-        about it, with the photos.
+        A barcode or a part number the catalog already has (part numbers on
+        letters and digits, the vendors' numbers too) adds that part instead.
+        Otherwise the part is created, in the catalog at once so nobody
+        creates it twice, at no price and on the office's review list; the
+        office gets a message about it, with the photos.
         """
         repair = self._get_job(repair_id)
         self._check_can_add_part(repair)
         name = name.strip()
         part_number = (part_number or "").strip()
+        barcode = (barcode or "").strip()
         if not name:
             raise UserError(_("Describe the part."))
-        product = self._product_from_part_number(part_number)
+        product = self._product_from_barcode(barcode) or self._product_from_part_number(
+            part_number
+        )
         if product:
             self._add_part(repair, product, quantity, used)
             if photos:
@@ -277,6 +283,7 @@ class RepairTechApp(models.AbstractModel):
                 {
                     "name": name,
                     "default_code": part_number or False,
+                    "barcode": barcode or False,
                     "type": "consu",
                     "purchase_ok": True,
                     "sale_ok": True,
@@ -306,6 +313,31 @@ class RepairTechApp(models.AbstractModel):
     def _check_can_add_part(self, repair):
         if repair.state not in EDITABLE_REPAIR_STATES:
             raise UserError(_("%s is closed; its parts can't change.", repair.name))
+
+    def _product_from_barcode(self, barcode):
+        """The part with this barcode. A barcode is unique, archived parts
+        included: a new part archived when it was taken off its job comes
+        back for review; one the office archived stays archived."""
+        if not barcode:
+            return self.env["product.product"]
+        product = (
+            self.env["product.product"]
+            .sudo()
+            .with_context(active_test=False)
+            .search([("barcode", "=", barcode)], limit=1)
+        )
+        if product and not product.active:
+            if not product.tech_created_uid:
+                raise UserError(
+                    _(
+                        "Barcode %(barcode)s is %(product)s, which the office "
+                        "archived. Ask the office about it.",
+                        barcode=barcode,
+                        product=product.display_name,
+                    )
+                )
+            product.write({"active": True, "tech_to_review": True})
+        return product.with_env(self.env)
 
     def _product_from_part_number(self, part_number):
         """The catalog's part with this part number (its own, or a vendor's),

@@ -15,7 +15,7 @@ of the same app. Installing it over them takes their data along and uninstalls t
 | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | My Jobs         | Their own jobs, then those they can pick up: shared through an appointment type they are bookable for, or nobody's yet. Filter by plate, VIN, unit number, customer or work order; scan a work order, plate or VIN to open its job.                                                                     |
 | Job             | The customer's concern, each accepted service with a Start/Pause/Stop timer and the hours logged (theirs, everyone's, the estimate), the way to its messages and the office's Repair Notes, the vehicle. Start Repair and Finish.                                                                       |
-| Parts           | What the estimate expects and what has gone in: one tap for "used all", a decimal quantity with its lot or serial for the rest, Undo. Scan a part to find it on the job.                                                                                                                                |
+| Parts           | What the estimate expects and what has gone in: one tap for "used all", a decimal quantity with its lot or serial for the rest, Undo. Scan a part to find it on the job, or to add it when the catalog doesn't know it.                                                                                 |
 | Catalog         | Search by name, part number or barcode, filter by category, add a part to the job (and mark it used). It reaches the customer's quote, flagged as added by the technician, with a note on the order for the service advisor. Not in the catalog: **Add a new part** (see below).                        |
 | Inspections     | The job's inspections; start one from a checklist at the odometer reading.                                                                                                                                                                                                                              |
 | Checklist, item | Items by category with their grades. Grading an item: measurements (out-of-spec flagged), the grade in the colours of the customer's report, conditions and recommended actions (the item's usual ones first), a note, photos. Saving moves on to the next ungraded item; complete once all are graded. |
@@ -60,14 +60,21 @@ sides are internal notes on the order, so the customer never sees them.
 
 ## Parts that aren't in the catalog
 
-When a search finds nothing (or the part listed isn't the one), the catalog's **Add a
-new part** takes the part number off the box or the parts slip (what was searched for,
-when it has a digit), a description, the quantity, whether it's used already, and photos
-of the part or the slip.
+When a search finds nothing (or the part listed isn't the one), **Add a new part**, at
+the top of the catalog, takes the part number off the box or the parts slip (what was
+searched for, when it has a digit), a description, the quantity, whether it's used
+already, and photos of the part or the slip.
 
-- A part number the catalog already has adds that part instead: the products' internal
-  references and their vendors' codes count, compared on letters and digits only
-  (`bp 100` is `BP-100`).
+A scan that matches nothing, on the job's Parts or in the catalog, offers the same form
+with the scanned code as the part's barcode, so the next scan finds it. A hardware
+scanner types into the catalog's search box instead: there a UPC or EAN code (its check
+digit right) counts as a scan. A scan while the form is open fills in the barcode.
+
+- A barcode or a part number the catalog already has adds that part instead: the
+  products' internal references and their vendors' codes count, compared on letters and
+  digits only (`bp 100` is `BP-100`). A new part archived after it was taken off its job
+  comes back, for review again; a part the office archived stays archived, and the form
+  says so.
 - Otherwise the part is created: a purchasable good in **Added by the Shop**, at no
   price, in the catalog at once (so the next technician finds it), and on the office's
   **Repairs > Parts to Review** list. It goes on the job like any part added from the

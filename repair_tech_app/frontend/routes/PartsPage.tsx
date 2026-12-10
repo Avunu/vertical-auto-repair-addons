@@ -4,7 +4,8 @@
  *
  * The job's parts: what the estimate expects, and what has gone in. One tap
  * marks a part used; scan a part to find it (or to add it when the job
- * doesn't have it); the catalog adds anything else.
+ * doesn't have it, or as a new part when the catalog doesn't); the catalog
+ * adds anything else.
  */
 import {Badge} from "@astryxdesign/core/Badge";
 import {Button} from "@astryxdesign/core/Button";
@@ -25,7 +26,7 @@ import {useNotify} from "../components/feedback";
 import {JobTabs} from "../components/JobTabs";
 import {useHref} from "../components/links";
 import {Page} from "../components/Page";
-import {AddPartDialog, QuantityDialog} from "../components/PartDialogs";
+import {AddPartDialog, NewPartDialog, QuantityDialog} from "../components/PartDialogs";
 import {useOpenScanner, useScanHandler} from "../components/scan";
 import {MODEL, odoo} from "../data/odoo";
 import {facade, useCacheWriter, useFacadeMutation} from "../data/queries";
@@ -41,12 +42,15 @@ export function PartsPage() {
     const openScanner = useOpenScanner();
     const [editing, setEditing] = useState<Part | null>(null);
     const [adding, setAdding] = useState<CatalogProduct | null>(null);
+    // A scanned code the catalog doesn't know, to add as a new part.
+    const [unknown, setUnknown] = useState<string | null>(null);
     const keep = (list: PartList): void => writeCache("parts", {repair_id: jobId}, list);
 
     const useAll = useFacadeMutation("use_all", {onSuccess: keep});
     const reset = useFacadeMutation("reset_part", {onSuccess: keep});
 
-    // A scan opens the part on the job, or offers to add a product it doesn't have.
+    // A scan opens the part on the job, offers to add a product it doesn't
+    // have, or - when the catalog doesn't know the code - a new part.
     useScanHandler((code) => {
         const open = async (): Promise<void> => {
             const scan = await odoo.call(MODEL, "scan_part", {repair_id: jobId, code});
@@ -55,6 +59,8 @@ export function PartsPage() {
                 setEditing(part);
             } else if (scan.product) {
                 setAdding(scan.product);
+            } else {
+                setUnknown(code);
             }
         };
         open().catch(notify.failed);
@@ -125,6 +131,7 @@ export function PartsPage() {
             </VStack>
             {editing ? <QuantityDialog part={editing} onClose={() => setEditing(null)} onSaved={keep} /> : null}
             {adding ? <AddPartDialog repairId={jobId} product={adding} onClose={() => setAdding(null)} onAdded={keep} /> : null}
+            {unknown !== null ? <NewPartDialog repairId={jobId} barcode={unknown} onClose={() => setUnknown(null)} onAdded={keep} /> : null}
         </Page>
     );
 }

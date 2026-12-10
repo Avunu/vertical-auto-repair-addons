@@ -1018,13 +1018,14 @@ export interface MessagesParams {
 }
 /**
  * Add a part that isn't in the catalog: by its description and the
- * part number off the box or the parts slip, with photos of either.
+ * part number off the box or the parts slip, with photos of either, and
+ * the barcode when it was scanned, so the next scan finds it.
  *
- * A part number the catalog already has (letters and digits compared,
- * the vendors' numbers too) adds that part instead. Otherwise the part
- * is created, in the catalog at once so nobody creates it twice, at no
- * price and on the office's review list; the office gets a message
- * about it, with the photos.
+ * A barcode or a part number the catalog already has (part numbers on
+ * letters and digits, the vendors' numbers too) adds that part instead.
+ * Otherwise the part is created, in the catalog at once so nobody
+ * creates it twice, at no price and on the office's review list; the
+ * office gets a message about it, with the photos.
  *
  * This interface was referenced by `RepairTechApp`'s JSON-Schema
  * via the `definition` "NewPartMethod".
@@ -1038,6 +1039,7 @@ export interface NewPartMethod {
  * via the `definition` "NewPartParams".
  */
 export interface NewPartParams {
+  barcode?: string | null;
   name: string;
   part_number?: string | null;
   photos?: string[] | null;
@@ -1163,9 +1165,10 @@ export interface ResetPartParams {
   move_id: number;
 }
 /**
- * What a scanned barcode is: one of the job's parts, or a product the
- * job doesn't have yet (to offer adding it). Matches the barcode, then
- * the internal reference, then a lot or serial number.
+ * What a scanned barcode is: one of the job's parts, a product the
+ * job doesn't have yet (to offer adding it), or neither (to offer adding
+ * it as a new part). Matches the barcode, then the internal reference,
+ * then a lot or serial number.
  *
  * This interface was referenced by `RepairTechApp`'s JSON-Schema
  * via the `definition` "ScanPartMethod".
@@ -1183,7 +1186,8 @@ export interface ScanPartParams {
   repair_id: number;
 }
 /**
- * What a scanned code is: a part on the job, or a product to add.
+ * What a scanned code is: a part on the job, a product to add, or -
+ * both empty - nothing the catalog knows, to add as a new part.
  *
  * This interface was referenced by `RepairTechApp`'s JSON-Schema
  * via the `definition` "PartScan".
