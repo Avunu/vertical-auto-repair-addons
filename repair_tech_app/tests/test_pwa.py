@@ -34,3 +34,10 @@ class TestTechAppPwa(common_pwa.BuiltPwaAppCase):
         manifest = self.url_open(f"{self.scope}manifest.webmanifest").json()
         urls = [shortcut["url"] for shortcut in manifest["shortcuts"]]
         self.assertIn(f"{self.scope}timesheets", urls)
+
+    def test_old_shopfloor_app_redirects_here(self):
+        """A home-screen icon for the shopfloor_repair app opens this one."""
+        for path in ("/shopfloor/app/repair_shop", "/shopfloor/app/repair_shop/"):
+            response = self.url_open(path, allow_redirects=False)
+            self.assertEqual(response.status_code, 301)
+            self.assertTrue(response.headers["Location"].endswith(self.scope))

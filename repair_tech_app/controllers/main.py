@@ -4,6 +4,7 @@
 comes from the ``repair.tech.app`` facades (models/)."""
 
 from odoo import http
+from odoo.http import request
 
 from odoo.addons.repair_tech_api.controllers.pwa import PwaApp
 
@@ -44,3 +45,13 @@ class RepairTechApp(http.Controller):
     @http.route("/repair-tech/app/sw.js", type="http", auth="public")
     def service_worker(self):
         return APP.service_worker_response()
+
+    # The shopfloor_repair app this one replaced lived here. Devices that put
+    # it on their home screen still open this address: send them on.
+    @http.route(
+        ["/shopfloor/app/repair_shop", "/shopfloor/app/repair_shop/"],
+        type="http",
+        auth="public",
+    )
+    def old_app(self):
+        return request.redirect(APP.scope, code=301, local=True)
