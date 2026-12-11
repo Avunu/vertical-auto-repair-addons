@@ -24,6 +24,33 @@
             </field>
             <xpath expr="//page[@name='inspection_lines']" position="after">
                 <page
+                    name="shop_technician_notes"
+                    string="Technician Notes"
+                    invisible="not note_line_ids"
+                >
+                    <!-- Editable after the inspection is confirmed, unlike the
+                         checklist: the office corrects the wording before the
+                         report goes to the customer. -->
+                    <field
+                        name="note_line_ids"
+                        nolabel="1"
+                        readonly="state == 'cancel'"
+                    >
+                        <list editable="bottom" create="0" delete="0">
+                            <field name="inspection_item_id" readonly="1" />
+                            <field
+                                name="severity"
+                                readonly="1"
+                                decoration-success="severity == 'good'"
+                                decoration-info="severity == 'today'"
+                                decoration-warning="severity in ('future', 'attention')"
+                                decoration-danger="severity == 'fail_state'"
+                            />
+                            <field name="result_description" />
+                        </list>
+                    </field>
+                </page>
+                <page
                     name="shop_measurements"
                     string="Measurements"
                     invisible="not measurement_ids"

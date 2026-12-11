@@ -29,6 +29,10 @@ Extends the OCA `fleet_vehicle_inspection` stack into a full digital vehicle ins
   is still one tap away, in a dialog, through the expand button at the end of the row
   (photos, item instructions, per-line measurements). The dialog opens the line as it
   stands, so a brand new inspection does not have to be saved first.
+- **Technician Notes tab**: every line that carries a note, with the note editable in
+  place. Unlike the checklist, it stays editable after the inspection is confirmed, so
+  the office can correct the wording before the report goes to the customer. Notes are a
+  multi-line text field rather than OCA's single-line one.
 - **Staff fields**: technician and service advisor on inspections and repair orders.
 - **Seed data** (noupdate): four typical DVI checklist templates — Check In,
   Pre-Inspection / Test Drive, Courtesy Inspection, State Safety Inspection — with ~30

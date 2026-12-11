@@ -33,6 +33,15 @@ class FleetVehicleInspection(models.Model):
         "inspection_id",
         string="Measurements",
     )
+    # The lines that carry a note, so the office can correct what the
+    # technicians wrote without opening each line, in any state: the
+    # checklist itself locks once the inspection is confirmed.
+    note_line_ids = fields.One2many(
+        "fleet.vehicle.inspection.line",
+        "inspection_id",
+        string="Technician Notes",
+        domain=[("result_description", "!=", False)],
+    )
     count_today = fields.Integer(compute="_compute_severity_counts")
     count_good = fields.Integer(compute="_compute_severity_counts")
     count_future = fields.Integer(compute="_compute_severity_counts")

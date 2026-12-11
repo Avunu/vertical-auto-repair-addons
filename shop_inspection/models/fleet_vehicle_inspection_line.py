@@ -31,6 +31,9 @@ class FleetVehicleInspectionLine(models.Model):
     # the inspection-level measurement grid). The checklist item is the name.
     _rec_name = "inspection_item_id"
 
+    # A Text, not OCA's Char: notes run to several sentences, and the office
+    # edits them in a box that grows with the text.
+    result_description = fields.Text(string="Notes")
     severity = fields.Selection(
         SEVERITY_SELECTION,
         tracking=True,
