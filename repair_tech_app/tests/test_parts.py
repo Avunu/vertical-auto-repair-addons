@@ -141,8 +141,9 @@ class TestParts(TechCase):
         self.assertEqual(scan["move_id"], move.id)
 
     def test_scan_nothing_known(self):
-        with self.assertRaisesRegex(UserError, "No part matches"):
-            self.app.scan_part(repair_id=self.repair.id, code="NOPE")
+        """Nothing known: the app offers to add it as a new part."""
+        scan = self.app.scan_part(repair_id=self.repair.id, code="NOPE")
+        self.assertEqual(scan, {"move_id": None, "product": None})
 
 
 @tagged("post_install", "-at_install")

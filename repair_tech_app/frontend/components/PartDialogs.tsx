@@ -138,21 +138,42 @@ export function AddPartDialog({
     );
 }
 
-/** What was searched for, as the new part's number or its description: a
- * search with a digit in it is most likely the number off the box. */
-export function splitSearch(search: string): {part_number: string; name: string} {
+/** A retail barcode (UPC or EAN: 8, 12, 13 or 14 digits) with a valid check
+ * digit: what a hardware scanner types into the search box. */
+export function isRetailBarcode(code: string): boolean {
+    if (!/^(\d{8}|\d{12,14})$/.test(code)) {
+        return false;
+    }
+    const digits = [...code].map(Number);
+    const check = digits.pop();
+    // From the right, the payload's digits weigh 3, 1, 3, 1...
+    const sum = digits.toReversed().reduce((total, digit, i) => total + digit * (i % 2 === 0 ? 3 : 1), 0);
+    return (10 - (sum % 10)) % 10 === check;
+}
+
+/** What was searched for, as the new part's barcode, number or description:
+ * a retail barcode is the barcode; else a search with a digit in it is most
+ * likely the number off the box. */
+export function splitSearch(search: string): {barcode: string; part_number: string; name: string} {
     const text = search.trim();
-    return /\d/.test(text) ? {part_number: text, name: ""} : {part_number: "", name: text};
+    if (isRetailBarcode(text)) {
+        return {barcode: text, part_number: "", name: ""};
+    }
+    return /\d/.test(text) ? {barcode: "", part_number: text, name: ""} : {barcode: "", part_number: "", name: text};
 }
 
 export function NewPartDialog({
     repairId,
-    search,
+    search = "",
+    barcode: scanned,
     onClose,
     onAdded,
 }: {
     repairId: number;
-    search: string;
+    /** What was searched for: the part number or the description. */
+    search?: string;
+    /** A scanned code nothing in the catalog has: the part keeps it. */
+    barcode?: string;
     onClose: () => void;
     onAdded: (list: PartList) => void;
 }) {
@@ -160,6 +181,9 @@ export function NewPartDialog({
     const initial = splitSearch(search);
     const [partNumber, setPartNumber] = useState(initial.part_number);
     const [name, setName] = useState(initial.name);
+    const [barcode, setBarcode] = useState(scanned ?? initial.barcode);
+    // While this dialog is open, a scan is the part's barcode.
+    useScanHandler((code) => setBarcode(code));
     const [quantity, setQuantity] = useState(1);
     const [used, setUsed] = useState(true);
     const [photos, setPhotos] = useState<{key: string; image: string; name: string}[]>([]);
@@ -172,8 +196,23 @@ export function NewPartDialog({
     });
     return (
         <Dialog isOpen onOpenChange={(open) => !open && onClose()} purpose="form" width={480}>
-            <DialogHeader title="Add a new part" subtitle="One that isn't in the catalog" onOpenChange={(open) => !open && onClose()} />
+            <DialogHeader
+                title="Add a new part"
+                subtitle={scanned || initial.barcode ? `Nothing in the catalog has barcode ${scanned || initial.barcode}` : "One that isn't in the catalog"}
+                onOpenChange={(open) => !open && onClose()}
+            />
             <FormLayout>
+                {scanned || barcode ? (
+                    <TextInput
+                        label="Barcode"
+                        description="Saved on the part, so the next scan finds it"
+                        value={barcode}
+                        onChange={setBarcode}
+                        autoCapitalize="none"
+                        hasAutoCorrect={false}
+                        width="100%"
+                    />
+                ) : null}
                 <TextInput
                     label="Part number"
                     description="Off the box or the parts slip, if it has one"
@@ -183,7 +222,7 @@ export function NewPartDialog({
                     hasAutoCorrect={false}
                     width="100%"
                 />
-                <TextInput label="Description" placeholder="Front brake pad set" value={name} onChange={setName} isRequired hasAutoFocus={!!initial.part_number} width="100%" />
+                <TextInput label="Description" placeholder="Front brake pad set" value={name} onChange={setName} isRequired hasAutoFocus={!!(initial.part_number || initial.barcode || scanned)} width="100%" />
                 <NumberInput label="Quantity" value={quantity} onChange={setQuantity} min={0.01} width="100%" />
                 <Switch label="I've used it already" value={used} onChange={setUsed} />
                 {photos.length ? (
@@ -219,6 +258,7 @@ export function NewPartDialog({
                                         repair_id: repairId,
                                         name: name.trim(),
                                         ...(partNumber.trim() ? {part_number: partNumber.trim()} : {}),
+                                        ...(barcode.trim() ? {barcode: barcode.trim()} : {}),
                                         quantity,
                                         used,
                                         photos: photos.map((photo) => photo.image),

@@ -1906,7 +1906,7 @@
       "type": "object"
     },
     "NewPartMethod": {
-      "description": "Add a part that isn't in the catalog: by its description and the\npart number off the box or the parts slip, with photos of either.\n\nA part number the catalog already has (letters and digits compared,\nthe vendors' numbers too) adds that part instead. Otherwise the part\nis created, in the catalog at once so nobody creates it twice, at no\nprice and on the office's review list; the office gets a message\nabout it, with the photos.",
+      "description": "Add a part that isn't in the catalog: by its description and the\npart number off the box or the parts slip, with photos of either, and\nthe barcode when it was scanned, so the next scan finds it.\n\nA barcode or a part number the catalog already has (part numbers on\nletters and digits, the vendors' numbers too) adds that part instead.\nOtherwise the part is created, in the catalog at once so nobody\ncreates it twice, at no price and on the office's review list; the\noffice gets a message about it, with the photos.",
       "properties": {
         "params": {
           "$ref": "#/$defs/NewPartParams"
@@ -1925,6 +1925,20 @@
     "NewPartParams": {
       "additionalProperties": false,
       "properties": {
+        "barcode": {
+          "anyOf": [
+            {
+              "maxLength": 200,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Barcode"
+        },
         "name": {
           "maxLength": 200,
           "minLength": 1,
@@ -2101,7 +2115,7 @@
     },
     "PartScan": {
       "additionalProperties": false,
-      "description": "What a scanned code is: a part on the job, or a product to add.",
+      "description": "What a scanned code is: a part on the job, a product to add, or -\nboth empty - nothing the catalog knows, to add as a new part.",
       "properties": {
         "move_id": {
           "anyOf": [
@@ -2715,7 +2729,7 @@
       "type": "object"
     },
     "ScanPartMethod": {
-      "description": "What a scanned barcode is: one of the job's parts, or a product the\njob doesn't have yet (to offer adding it). Matches the barcode, then\nthe internal reference, then a lot or serial number.",
+      "description": "What a scanned barcode is: one of the job's parts, a product the\njob doesn't have yet (to offer adding it), or neither (to offer adding\nit as a new part). Matches the barcode, then the internal reference,\nthen a lot or serial number.",
       "properties": {
         "params": {
           "$ref": "#/$defs/ScanPartParams"

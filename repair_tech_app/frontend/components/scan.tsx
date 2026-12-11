@@ -5,7 +5,9 @@
  * Scanning, app-wide. One provider owns the camera dialog and listens for a
  * hardware scanner; the screen on top says what a code means there with
  * `useScanHandler` (My Jobs: open the job; Parts: find the part). The last
- * screen to register wins, and unmounting hands the scanner back.
+ * screen to register wins, and unmounting hands the scanner back. The app's
+ * frame registers a fallback: React runs a parent's effects after its
+ * children's, so on a page opened directly the frame would otherwise win.
  */
 import {Button} from "@astryxdesign/core/Button";
 import {Dialog, DialogHeader} from "@astryxdesign/core/Dialog";
@@ -23,7 +25,7 @@ type Handler = (code: string) => void;
 interface ScanApi {
     /** Open the camera; the code goes to the screen's handler. */
     open: (prompt?: string) => void;
-    register: (handler: Handler) => () => void;
+    register: (handler: Handler, fallback?: boolean) => () => void;
 }
 
 const ScanContext = createContext<ScanApi | null>(null);
@@ -36,14 +38,15 @@ function useScanApi(): ScanApi {
     return api;
 }
 
-/** What a scanned code does while this screen is showing. */
-export function useScanHandler(handler: Handler): void {
+/** What a scanned code does while this screen is showing; a fallback only
+ * when no screen has a handler of its own. */
+export function useScanHandler(handler: Handler, {fallback = false}: {fallback?: boolean} = {}): void {
     const api = useScanApi();
     const latest = useRef(handler);
     useEffect(() => {
         latest.current = handler;
     });
-    useEffect(() => api.register((code) => latest.current(code)), [api]);
+    useEffect(() => api.register((code) => latest.current(code), fallback), [api, fallback]);
 }
 
 export function useOpenScanner(): (prompt?: string) => void {
@@ -82,8 +85,8 @@ export function ScanProvider({children}: {children: ReactNode}) {
     // Built once: what it closes over (a ref, a state setter) never changes.
     const [api] = useState<ScanApi>(() => ({
         open: (text) => setPrompt(text ?? "Point the camera at a barcode"),
-        register: (handler) => {
-            handlers.current.push(handler);
+        register: (handler, fallback) => {
+            handlers.current = fallback ? [handler, ...handlers.current] : [...handlers.current, handler];
             return () => {
                 handlers.current = handlers.current.filter((h) => h !== handler);
             };
