@@ -80,6 +80,12 @@ class TestShopInspectionReport(TestShopInspectionReportCommon):
     def test_access_url(self):
         self.assertEqual(self.repair.access_url, f"/my/inspections/{self.repair.id}")
 
+    def test_report_base_filename(self):
+        self.assertEqual(
+            self.repair._get_report_base_filename(),
+            f"Inspection Report - {self.repair.name}",
+        )
+
     def test_report_renders(self):
         html = self.env["ir.actions.report"]._render_qweb_html(
             "shop_inspection_report.action_report_shop_inspection",
@@ -130,6 +136,47 @@ class TestShopInspectionPortal(HttpCase):
         # Without a token, anonymous access is denied (redirects away)
         response = self.url_open(f"/my/inspections/{repair.id}")
         self.assertNotIn("Vehicle Inspection Report", response.text)
+
+    def test_portal_pdf_with_token(self):
+        partner = self.env["res.partner"].create(
+            {"name": "Pdf Customer", "email": "pdf.customer@example.com"}
+        )
+        brand = self.env["fleet.vehicle.model.brand"].create({"name": "Pdfmake"})
+        model = self.env["fleet.vehicle.model"].create(
+            {"name": "Pdfmodel", "brand_id": brand.id}
+        )
+        vehicle = self.env["fleet.vehicle"].create(
+            {"model_id": model.id, "license_plate": "PDF-1", "owner_id": partner.id}
+        )
+        repair = self.env["repair.order"].create(
+            {"partner_id": partner.id, "vehicle_id": vehicle.id}
+        )
+        inspection = self.env["fleet.vehicle.inspection"].create(
+            {"vehicle_id": vehicle.id, "repair_id": repair.id}
+        )
+        self.env["fleet.vehicle.inspection.line"].create(
+            {
+                "inspection_id": inspection.id,
+                "inspection_item_id": self.env.ref("shop_inspection.item_horn").id,
+                "severity": "good",
+            }
+        )
+        token = repair._portal_ensure_token()
+        self.env.flush_all()
+        response = self.url_open(
+            f"/my/inspections/{repair.id}"
+            f"?access_token={token}&report_type=pdf&download=true"
+        )
+        # In tests Odoo renders the report as HTML rather than PDF, so the body is
+        # not checked here; the headers are what the portal builds, and what broke.
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.headers["Content-Type"], "application/pdf")
+        # Odoo turns the name's non-word characters into underscores (WH/RO/1 ->
+        # WH_RO_1), so the download is named with those.
+        self.assertIn(
+            f"Inspection_Report_{repair.name.replace('/', '_')}.pdf",
+            response.headers["Content-Disposition"],
+        )
 
 
 @tagged("post_install", "-at_install")

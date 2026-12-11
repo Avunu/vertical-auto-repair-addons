@@ -18,6 +18,11 @@ class RepairOrder(models.Model):
             repair.access_url = f"/my/inspections/{repair.id}"
         return res
 
+    def _get_report_base_filename(self):
+        """Name of the PDF the portal serves, as the report's print name."""
+        self.ensure_one()
+        return f"Inspection Report - {self.name}"
+
     def _shop_report_inspections(self):
         """Inspections shown on the customer report."""
         self.ensure_one()
