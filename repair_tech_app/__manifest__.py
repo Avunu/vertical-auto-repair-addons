@@ -39,6 +39,7 @@
         "views/repair_order_views.xml",
         "views/product_template_views.xml",
         "views/templates.xml",
+        "views/hr_attendance_views.xml",
     ],
     "pre_init_hook": "pre_init_hook",
     "post_init_hook": "post_init_hook",

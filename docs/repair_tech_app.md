@@ -82,6 +82,19 @@ of the part or the slip.
   the job - same product or same part number - carrying over what was used. A created
   part that no job uses any more is archived.
 
+## Payroll hours
+
+**Attendances › Payroll Hours** totals each employee's clocked hours by week, for
+payroll. Breaks are already taken out, since the app splits a clocked period around a
+break. The filters pick the pay period: This Week, Last Week (the default), Last 2
+Weeks, Last Half-Month (the 1st to the 15th or the 16th to the end, whichever ended
+last), This Month and Last Month, or any dates through _Date_. Weeks start on the first
+day of the week of the user's language and days are the user's time zone, the same as
+the weekly columns. Click a week to split it by day; the list view shows each clock-in
+and clock-out with the period's total, in red when an employee is still clocked in. A
+period still open counts no hours until it is closed, so check _At Work_ before running
+payroll. The menu is for Attendances officers.
+
 ## Setup
 
 1. Give each technician the **Technician** group (Inventory). It implies Inventory /
