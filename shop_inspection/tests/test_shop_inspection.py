@@ -217,3 +217,35 @@ class TestShopInspection(TransactionCase):
         inspection.button_confirm()
         self.assertEqual(inspection.state, "confirmed")
         self.assertEqual(inspection.result, "success")
+
+    def test_office_edits_notes_after_confirm(self):
+        inspection = self._create_inspection()
+        lines = self.env["fleet.vehicle.inspection.line"].create(
+            [
+                {
+                    "inspection_id": inspection.id,
+                    "inspection_item_id": self.env.ref(
+                        "shop_inspection.item_engine_oil"
+                    ).id,
+                    "severity": "attention",
+                    "result_description": "oil low, leking at pan",
+                },
+                {
+                    "inspection_id": inspection.id,
+                    "inspection_item_id": self.env.ref(
+                        "shop_inspection.item_tires_wheels"
+                    ).id,
+                    "severity": "good",
+                },
+            ]
+        )
+        inspection.button_confirm()
+        # Only the lines with a note are listed.
+        self.assertEqual(inspection.note_line_ids, lines[0])
+        with Form(inspection) as form:
+            with form.note_line_ids.edit(0) as row:
+                row.result_description = "Oil low.\nLeaking at the oil pan."
+        self.assertEqual(
+            lines[0].result_description, "Oil low.\nLeaking at the oil pan."
+        )
+        self.assertEqual(inspection.state, "confirmed")

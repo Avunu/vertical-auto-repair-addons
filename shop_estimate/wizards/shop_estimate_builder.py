@@ -105,7 +105,7 @@ class ShopEstimateBuilderLine(models.TransientModel):
     condition_ids = fields.Many2many(
         related="finding_line_id.condition_ids", string="Conditions"
     )
-    notes = fields.Char(related="finding_line_id.result_description", string="Notes")
+    notes = fields.Text(related="finding_line_id.result_description", string="Notes")
     include = fields.Boolean(default=True)
     must_do = fields.Boolean(
         help="Quoted as a firm order line. Unchecked findings become "
