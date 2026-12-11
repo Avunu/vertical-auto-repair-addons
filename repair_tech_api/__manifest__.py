@@ -5,7 +5,7 @@
     "summary": "Typed call_kw/JSON-2 facades (Pydantic) for the shop's "
     "frontends, TypeScript generated from them, PWA plumbing, and the job "
     "board's data",
-    "version": "18.0.1.1.0",
+    "version": "18.0.1.2.0",
     "category": "Inventory/Repair",
     "author": "Avunu LLC",
     "website": "https://github.com/Avunu/vertical-auto-repair-addons",

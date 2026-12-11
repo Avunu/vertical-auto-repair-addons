@@ -4,7 +4,7 @@
     "name": "Shop Estimate Builder",
     "summary": "Turn inspection findings into a quote with customer-selectable "
     "jobs; approved jobs populate the repair order",
-    "version": "18.0.1.0.0",
+    "version": "18.0.1.1.0",
     "category": "Inventory/Repair",
     "author": "Avunu LLC",
     "website": "https://github.com/Avunu/vertical-auto-repair-addons",
