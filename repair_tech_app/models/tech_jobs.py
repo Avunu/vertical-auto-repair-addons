@@ -5,11 +5,8 @@ import logging
 from datetime import datetime, time, timedelta
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from markupsafe import Markup, escape
-
-from odoo import _, fields, models
+from odoo import _, models
 from odoo.exceptions import UserError
-from odoo.tools import formataddr
 
 from odoo.addons.repair_tech_api.facade import aware, facade, naive_utc
 from odoo.addons.repair_tech_api.schemas import Ref
@@ -19,7 +16,6 @@ from ..schemas import (
     Code,
     JobDetail,
     JobSummary,
-    Note,
     Service,
     Shift,
     TechSession,
@@ -435,45 +431,6 @@ class RepairTechApp(models.AbstractModel):
             _logger.warning("Could not clock %s in", employee.name, exc_info=True)
             return False
         return True
-
-    # ------------------------------------------------------------------
-    # Notes
-    # ------------------------------------------------------------------
-
-    @facade
-    def add_note(self, repair_id: int, note: Note) -> JobDetail:
-        """Add a note to the job's Repair Notes. It is also posted to the
-        chatter as a Technician Note, so who hears about it is the order's
-        ordinary follower settings."""
-        repair = self._get_job(repair_id)
-        note = note.strip()
-        if not note:
-            raise UserError(_("The note is empty."))
-        user = self.env.user
-        stamp = fields.Datetime.context_timestamp(user, self._now()).strftime(
-            "%Y-%m-%d %-I:%M %p"
-        )
-        body = Markup("<strong>[%s]</strong> %s<br/>%s") % (
-            user.display_name,
-            stamp,
-            escape(note).replace("\n", Markup("<br/>")),
-        )
-        repair.internal_notes = (repair.internal_notes or Markup("")) + Markup(
-            "<p>%s</p>"
-        ) % body
-        # message_post refuses an author without an email address, which must
-        # not stop a technician writing a note: fall back to the company's,
-        # then to the server's default sender, under the technician's name.
-        default_from = self.env["ir.mail_server"].sudo()._get_default_from_address()
-        repair.message_post(
-            body=body,
-            message_type="comment",
-            subtype_xmlid="repair_tech_app.mt_repair_technician_note",
-            email_from=user.email_formatted
-            or repair.company_id.email_formatted
-            or formataddr((user.name, default_from or "noreply@localhost")),
-        )
-        return self._job_detail(repair)
 
     # ------------------------------------------------------------------
     # Record -> schema

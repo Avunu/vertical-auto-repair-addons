@@ -52,8 +52,12 @@ sides are internal notes on the order, so the customer never sees them.
   the job's conversation. On an iPad this needs the app opened from its Home Screen icon
   (iPadOS 16.4+). Office users get Odoo's own desktop notifications once they allow them
   in their browser.
-- The Repair Notes field is the office's own again: the app shows it read-only, and no
-  longer appends technicians' notes to it.
+- **Repair Notes:** every message from a technician (the timer tray's notes and the
+  new-part messages included) also goes at the bottom of the order's Repair Notes, under
+  who wrote it and when; photos are counted there and stay in the conversation. The
+  office edits the notes like any field, and they print at the bottom of the repair
+  order. The office's own notes in the chatter stay out of them. The app shows the notes
+  read-only.
 
 ## Parts that aren't in the catalog
 

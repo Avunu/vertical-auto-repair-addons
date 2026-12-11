@@ -3,6 +3,8 @@
 
 import base64
 import io
+from datetime import datetime
+from unittest.mock import patch
 
 from PIL import Image
 
@@ -73,9 +75,7 @@ class TestMessages(TechCase):
         self.assertEqual(last["body"], "Need pads\nfront", "lines are kept")
         self.assertTrue(last["mine"])
         self.assertFalse(last["from_office"])
-        self.assertFalse(
-            self.repair.internal_notes, "the Repair Notes stay the office's"
-        )
+        self.assertIn("Need pads<br>front", self.repair.internal_notes)
 
     def test_in_the_inbox_not_by_email(self):
         """Whatever the office user's preference: a chat, not emails."""
@@ -112,6 +112,38 @@ class TestMessages(TechCase):
         self.assertIn(
             self.office.partner_id, self.notified(self.repair.message_ids[:1])
         )
+
+    # -- the Repair Notes -----------------------------------------------------
+
+    def test_every_message_goes_at_the_bottom_of_the_repair_notes(self):
+        """The office's own notes (edited or not) stay; each message from the
+        shop goes below them, under who wrote it and when."""
+        self.repair.internal_notes = "<p>Customer waiting</p>"
+        start = datetime(2026, 12, 11, 14, 5)
+        with patch.object(type(self.app), "_now", lambda self: start):
+            self.app.post_message(repair_id=self.repair.id, body="Rotors are <thin>")
+            self.app.add_note(repair_id=self.repair.id, note="Paused: waiting")
+        notes = str(self.repair.internal_notes)
+        self.assertTrue(notes.startswith("<p>Customer waiting</p>"))
+        self.assertIn(
+            f"<strong>[{self.technician.display_name}]</strong> 2026-12-11 2:05 PM",
+            notes,
+        )
+        self.assertIn("Rotors are &lt;thin&gt;", notes, "the text is escaped")
+        self.assertLess(notes.index("Rotors"), notes.index("Paused: waiting"))
+
+    def test_photos_are_counted_in_the_repair_notes(self):
+        image = f"data:image/png;base64,{pixel()}"
+        self.app.post_message(repair_id=self.repair.id, photos=[image, image])
+        self.assertIn("(2 photos, in the conversation)", self.repair.internal_notes)
+
+    def test_a_new_part_goes_in_the_repair_notes(self):
+        self.app.new_part(repair_id=self.repair.id, name="Caliper Bracket")
+        self.assertIn("Caliper Bracket", self.repair.internal_notes)
+
+    def test_an_office_note_stays_out_of_the_repair_notes(self):
+        self.office_note("Customer approved the pads")
+        self.assertFalse(self.repair.internal_notes)
 
     def test_photos(self):
         image = pixel()

@@ -39,7 +39,7 @@
       "type": "object"
     },
     "AddNoteMethod": {
-      "description": "Send the office a message on a job (the timer tray's note).",
+      "description": "Send the office a message on a job (the timer tray's note). Like\nevery message from the shop, it goes in the Repair Notes too.",
       "properties": {
         "params": {
           "$ref": "#/$defs/AddNoteParams"
