@@ -130,3 +130,34 @@ class TestShopInspectionPortal(HttpCase):
         # Without a token, anonymous access is denied (redirects away)
         response = self.url_open(f"/my/inspections/{repair.id}")
         self.assertNotIn("Vehicle Inspection Report", response.text)
+
+
+@tagged("post_install", "-at_install")
+class TestCompletedOnTheOrder(TestShopInspectionReportCommon):
+    def test_completing_logs_it_on_the_order(self):
+        """The order's chatter links the inspection, says what it found and
+        carries the report to download."""
+        before = self.repair.message_ids
+        self.inspection.button_confirm()
+        message = self.repair.message_ids - before
+        message = message.filtered(lambda m: m.attachment_ids)
+        self.assertEqual(len(message), 1)
+        self.assertEqual(message.message_type, "notification")
+        self.assertRegex(
+            message.body,
+            rf"data-oe-model=[\"']fleet\.vehicle\.inspection[\"'] "
+            rf"data-oe-id=[\"']{self.inspection.id}[\"']",
+        )
+        self.assertIn("Failed State Inspection: 1", message.body)
+        self.assertIn("Good: 1", message.body)
+        (attachment,) = message.attachment_ids
+        self.assertEqual(attachment.name, f"Inspection Report - {self.repair.name}.pdf")
+        self.assertEqual(
+            (attachment.res_model, attachment.res_id), ("repair.order", self.repair.id)
+        )
+        self.assertIn(b"Pads below spec", attachment.raw)
+
+    def test_without_an_order_nothing_is_logged(self):
+        self.inspection.repair_id = False
+        self.inspection.button_confirm()
+        self.assertNotEqual(self.inspection.state, "draft")

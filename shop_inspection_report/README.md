@@ -11,6 +11,11 @@ Customer-facing digital vehicle inspection report for a repair-shop visit, built
   Attention_ → _Failed State Inspection_. Each finding shows condition / recommended
   action / notes, measurement tables with out-of-spec values highlighted red, inline
   photo thumbnails, and a full-size photo appendix (4 per page).
+- **On the order's chatter**: completing an inspection (from the technician app or the
+  inspection's own Complete button) logs it on its repair order: a link to the
+  inspection, how many items it found in each band, and the inspection report PDF as it
+  stood then, to download. It is a log entry, so nobody is notified and the customer
+  never sees it.
 - **Email**: a _Send Inspection Report_ button on the repair order opens the composer
   pre-loaded with a template that attaches the PDF and links to the portal page.
 - **Portal**: `/my/inspections` (list) and `/my/inspections/<repair_id>` (HTML report
