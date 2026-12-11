@@ -103,7 +103,8 @@ export interface Notice {
   message: string;
 }
 /**
- * Send the office a message on a job (the timer tray's note).
+ * Send the office a message on a job (the timer tray's note). Like
+ * every message from the shop, it goes in the Repair Notes too.
  *
  * This interface was referenced by `RepairTechApp`'s JSON-Schema
  * via the `definition` "AddNoteMethod".

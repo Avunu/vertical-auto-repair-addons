@@ -7,7 +7,7 @@ from collections import Counter
 
 from markupsafe import Markup, escape
 
-from odoo import _, models
+from odoo import _, fields, models
 from odoo.exceptions import UserError
 from odoo.tools import formataddr
 
@@ -42,6 +42,9 @@ class RepairTechApp(models.AbstractModel):
     recipient's Inbox whatever their email preference
     (``repair.order._notify_get_recipients``), with a push to their registered
     devices; unread is Odoo's own: an Inbox notification not yet read.
+
+    A technician's message also goes at the bottom of the order's Repair
+    Notes, which the office edits and which print on the repair order.
     """
 
     _inherit = "repair.tech.app"  # pylint: disable=consider-merging-classes-inherited
@@ -74,7 +77,8 @@ class RepairTechApp(models.AbstractModel):
 
     @facade
     def add_note(self, repair_id: int, note: Note) -> JobDetail:
-        """Send the office a message on a job (the timer tray's note)."""
+        """Send the office a message on a job (the timer tray's note). Like
+        every message from the shop, it goes in the Repair Notes too."""
         repair = self._get_job(repair_id)
         self._post_shop_message(repair, note, [])
         return self._job_detail(repair)
@@ -208,6 +212,7 @@ class RepairTechApp(models.AbstractModel):
         # not stop a technician writing: fall back to the company's, then to
         # the server's default sender, under the technician's name.
         default_from = self.env["ir.mail_server"].sudo()._get_default_from_address()
+        self._append_repair_note(repair, text, len(attachments))
         return repair.message_post(
             body=escape(text).replace("\n", Markup("<br/>")),
             message_type="comment",
@@ -218,6 +223,34 @@ class RepairTechApp(models.AbstractModel):
             or repair.company_id.email_formatted
             or formataddr((user.name, default_from or "noreply@localhost")),
         )
+
+    def _append_repair_note(self, repair, text, photo_count):
+        """Every message from the shop also goes at the bottom of the order's
+        Repair Notes, under who wrote it and when: the office edits them
+        there, and they print on the repair order."""
+        user = self.env.user
+        stamp = fields.Datetime.context_timestamp(user, self._now()).strftime(
+            "%Y-%m-%d %-I:%M %p"
+        )
+        lines = [escape(text).replace("\n", Markup("<br/>"))] if text else []
+        if photo_count:
+            lines.append(
+                Markup("<em>%s</em>")
+                % (
+                    _("(1 photo, in the conversation)")
+                    if photo_count == 1
+                    else _("(%s photos, in the conversation)", photo_count)
+                )
+            )
+        note = Markup("<p><strong>[%s]</strong> %s<br/>%s</p>") % (
+            user.display_name,
+            stamp,
+            Markup("<br/>").join(lines),
+        )
+        # sudo: a technician who may message a job may add to its notes,
+        # whatever their rights on the order's other fields.
+        repair = repair.sudo()
+        repair.internal_notes = (repair.internal_notes or Markup("")) + note
 
     def _unread_counts(self, repairs=None):
         """{repair id: messages to the current user not yet read}, over the
