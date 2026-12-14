@@ -247,8 +247,11 @@ class RepairTechApp(models.AbstractModel):
         clocked_in = self._clock_in(employee)
         self.env["account.analytic.line"].create(
             {
-                "name": f"{repair._timesheet_default_description()} — "
-                f"{service.display_name}",
+                # The line is named for the service it is logged against. The
+                # job is its repair order, and the office's Service column
+                # shows it; a job ID or vehicle here only pushes the service
+                # off the table cell.
+                "name": service.display_name,
                 "project_id": repair._timesheet_default_project().id,
                 "employee_id": employee.id,
                 "user_id": self.env.uid,

@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- Copyright 2026 Avunu LLC (avu.nu)
+     License AGPL-3.0 or later (https://www.gnu.org/licenses/agpl.html). -->
+<odoo>
+    <!-- The Timesheets tab's Task column had nothing behind it. Time is logged
+         against a service (the technician app does, and so does a timer
+         resumed from a line), so the column names the service instead. It is
+         editable, and it moves a line's time to another service's actual time.
+         Only this order's services can be picked. -->
+    <record id="view_repair_order_form_timesheet_service" model="ir.ui.view">
+        <field name="name">repair.order.form.timesheet.service</field>
+        <field name="model">repair.order</field>
+        <!-- 99: applied after the other inheriting views, as a 'replace' must be -->
+        <field name="priority">99</field>
+        <field
+            name="inherit_id"
+            ref="repair_timesheet.repair_order_form_view_timesheet_inherit"
+        />
+        <field name="arch" type="xml">
+            <xpath
+                expr="//field[@name='timesheet_ids']/list/field[@name='task_id']"
+                position="replace"
+            >
+                <field
+                    name="repair_service_id"
+                    string="Service"
+                    domain="[('repair_id', '=', parent.id)]"
+                />
+            </xpath>
+        </field>
+    </record>
+</odoo>
