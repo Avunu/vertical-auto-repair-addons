@@ -32,6 +32,8 @@ class TestTimers(TechCase):
         line = self.running()
         self.assertEqual(line.repair_service_id, self.brakes)
         self.assertEqual(line.project_id, self.labor_project)
+        # Named for the service alone: no job ID or vehicle in front of it.
+        self.assertEqual(line.name, self.brakes.display_name)
 
     def test_stop_banks_the_time(self):
         start = fields.Datetime.now() - timedelta(minutes=90)
