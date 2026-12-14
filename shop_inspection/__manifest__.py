@@ -8,7 +8,7 @@
     # migrations/18.0.1.1.0 for the cleanup of installs that drifted.
     # 1.2.0 moves line grading and measurement entry inline.
     # 1.3.0 opens the line form in a dialog instead of a full page.
-    "version": "18.0.1.3.0",
+    "version": "18.0.1.4.0",
     "category": "Inventory/Repair",
     "author": "Avunu LLC",
     "website": "https://github.com/Avunu/vertical-auto-repair-addons",

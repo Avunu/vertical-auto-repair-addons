@@ -5,7 +5,7 @@
     "summary": "The technician's iPad app: jobs, per-service work timers, parts "
     "and catalog, vehicle inspections with photos, timesheets and the time "
     "clock. React and TypeScript over typed facades; installable, works offline",
-    "version": "18.0.1.0.0",
+    "version": "18.0.1.1.0",
     "category": "Inventory/Repair",
     "author": "Avunu LLC",
     "website": "https://github.com/Avunu/vertical-auto-repair-addons",
