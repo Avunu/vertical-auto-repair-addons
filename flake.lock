@@ -624,11 +624,11 @@
     "oca-l10n-usa": {
       "flake": false,
       "locked": {
-        "lastModified": 1796143628,
-        "narHash": "sha256-jC2bMaYjAuLBhrgER1ziZCC9jZmTG30c2tKz7rCuUr4=",
+        "lastModified": 1796313214,
+        "narHash": "sha256-FgF5isA5hwmgitHYtunNcLIQM+EIsD9pJFIcq2gVMCs=",
         "owner": "OCA",
         "repo": "l10n-usa",
-        "rev": "046c0c3bf35181cc8911911f9f745c0f65243eee",
+        "rev": "024d2a3276518a2d87ed0a41911859d9d5b7b052",
         "type": "github"
       },
       "original": {
