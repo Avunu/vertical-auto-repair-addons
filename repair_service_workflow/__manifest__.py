@@ -19,6 +19,7 @@
     "data": [
         "security/ir.model.access.csv",
         "views/repair_service_views.xml",
+        "views/repair_order_views.xml",
         "report/report_repair_order.xml",
         "wizards/repair_service_confirm_wizard_views.xml",
         "wizards/repair_service_finalize_wizard_views.xml",
