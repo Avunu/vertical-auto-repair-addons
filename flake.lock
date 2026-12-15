@@ -66,11 +66,11 @@
     "avunu-repair-addons": {
       "flake": false,
       "locked": {
-        "lastModified": 1795571297,
-        "narHash": "sha256-lDWYZWlaRkG54BXsK0CHjNDwKoScbrywszMtGEPzZDE=",
+        "lastModified": 1796617455,
+        "narHash": "sha256-yGpfNUPcLbFU3V/jxbO0rQ6wnD3KAvR3q+Y+NS5Fo6s=",
         "owner": "Avunu",
         "repo": "repair-addons",
-        "rev": "ade7a55b7ede5ee9d290f8fbff60d02aa11c014f",
+        "rev": "0b05edea6daf458300c4308256d84383f0625be5",
         "type": "github"
       },
       "original": {
