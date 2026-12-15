@@ -239,6 +239,7 @@ override-dependencies = [
     "odoo-addon-field_vector" = { path = "../.odoo-nix/modules/server-tools/field_vector" }
     "odoo-addon-fleet_vehicle_calendar_year" = { path = "../.odoo-nix/modules/fleet/fleet_vehicle_calendar_year" }
     "odoo-addon-fleet_vehicle_category" = { path = "../.odoo-nix/modules/fleet/fleet_vehicle_category" }
+    "odoo-addon-fleet_vehicle_category_analytic" = { path = "../.odoo-nix/modules/fleet/fleet_vehicle_category_analytic" }
     "odoo-addon-fleet_vehicle_configuration" = { path = "../.odoo-nix/modules/fleet/fleet_vehicle_configuration" }
     "odoo-addon-fleet_vehicle_fuel_capacity" = { path = "../.odoo-nix/modules/fleet/fleet_vehicle_fuel_capacity" }
     "odoo-addon-fleet_vehicle_fuel_type_ethanol" = { path = "../.odoo-nix/modules/fleet/fleet_vehicle_fuel_type_ethanol" }
