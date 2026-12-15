@@ -1930,7 +1930,7 @@ requires-dist = [
 
 [[package]]
 name = "odoo-addon-queue-job"
-version = "18.0.4.2.0"
+version = "18.0.4.2.1"
 source = { directory = "../.odoo-nix/modules/queue/queue_job" }
 dependencies = [
     { name = "odoo" },
