@@ -518,6 +518,7 @@ override-dependencies = [
     "odoo-addon-web_responsive_company_color" = { path = "../.odoo-nix/modules/web/web_responsive_company_color" }
     "odoo-addon-web_save_discard_button" = { path = "../.odoo-nix/modules/web/web_save_discard_button" }
     "odoo-addon-web_search_with_and" = { path = "../.odoo-nix/modules/web/web_search_with_and" }
+    "odoo-addon-web_select_all_companies" = { path = "../.odoo-nix/modules/web/web_select_all_companies" }
     "odoo-addon-web_send_message_popup" = { path = "../.odoo-nix/modules/web/web_send_message_popup" }
     "odoo-addon-web_session_auto_close" = { path = "../.odoo-nix/modules/web/web_session_auto_close" }
     "odoo-addon-web_sort_menu" = { path = "../.odoo-nix/modules/web/web_sort_menu" }
