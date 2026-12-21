@@ -760,11 +760,11 @@
     "oca-shopfloor-app": {
       "flake": false,
       "locked": {
-        "lastModified": 1793870539,
-        "narHash": "sha256-zZWcn+FB5XLamXV+jTi5Q2fvR7/WjT0/u2Jed0nM97w=",
+        "lastModified": 1796737577,
+        "narHash": "sha256-ro2VTwBvkI9asMWvVRTz89KoZ8sZ3COKMUsvYHWJXuE=",
         "owner": "OCA",
         "repo": "shopfloor-app",
-        "rev": "403b01608af3e802026090ed6a55c7c5aef2d619",
+        "rev": "64bb67b6f9420ffc58971cad7227fb94703ff2e9",
         "type": "github"
       },
       "original": {
