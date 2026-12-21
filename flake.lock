@@ -692,11 +692,11 @@
     "oca-rest-framework": {
       "flake": false,
       "locked": {
-        "lastModified": 1795599988,
-        "narHash": "sha256-qhFcTJhc4keyTb7+DTQzE2RmJiGFU3lWqryvhbSZX98=",
+        "lastModified": 1796215590,
+        "narHash": "sha256-UpBJIoZniOTGIju+YFUMXdAmLKBULr+3m2DYKKSrHvY=",
         "owner": "OCA",
         "repo": "rest-framework",
-        "rev": "2cda0ec1569f9dbdfd5bc12e12c676928351beaa",
+        "rev": "f9a93ac097d2d3b02a226261201150d776a6f1c6",
         "type": "github"
       },
       "original": {
