@@ -539,11 +539,11 @@
     "oca-calendar": {
       "flake": false,
       "locked": {
-        "lastModified": 1791632800,
-        "narHash": "sha256-r1IH0NdsJ6jTD3G0UEJfTFcB1KHWck8am5RtuHLxN5k=",
+        "lastModified": 1796554923,
+        "narHash": "sha256-lZFU67JwrHYqVcpr1CVtEEUnHYzNXu+rrNz2aXRM4NA=",
         "owner": "OCA",
         "repo": "calendar",
-        "rev": "ebd2e069bb7fe0ffeaea742878b2063df5af50ac",
+        "rev": "71be0e7aaab9a8008a115f22dd52a4e1fdf23620",
         "type": "github"
       },
       "original": {
