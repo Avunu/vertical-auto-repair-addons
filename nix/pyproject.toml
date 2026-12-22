@@ -605,7 +605,7 @@ packages = []
 
 [tool.odoo-nix]
 schema = 1
-profile = "github:Avunu/odoo-standards-profile/v2"
+profile = "github:Avunu/odoo-standards-profile/release"
 
 [tool.odoo-nix.icons]
 src-icon = "assets/icons/vertical-auto-repair-addons.png"

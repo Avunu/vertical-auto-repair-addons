@@ -1129,16 +1129,16 @@
     "standards-profile": {
       "flake": false,
       "locked": {
-        "lastModified": 1795448541,
-        "narHash": "sha256-Qi/aGD85Q/XNmhcPb5ohXggdlk94yctyuyzQGaoI54o=",
+        "lastModified": 1797956884,
+        "narHash": "sha256-+6jfi3MvMGzcxg2jCjze2Kna7LZ70f6CJUwmqzH1iJI=",
         "owner": "Avunu",
         "repo": "odoo-standards-profile",
-        "rev": "b7409260b322f548febec846199500ab42c49c72",
+        "rev": "96dbbd9fc75005fdfe6588a8ea65ceb993705a5f",
         "type": "github"
       },
       "original": {
         "owner": "Avunu",
-        "ref": "v1",
+        "ref": "release",
         "repo": "odoo-standards-profile",
         "type": "github"
       }
