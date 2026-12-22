@@ -73,6 +73,10 @@ class RepairServiceConfirmWizardLine(models.TransientModel):
     # also sets force_save="1" on it to make the drop itself less likely.
     service_id = fields.Many2one("repair.service")
     product_id = fields.Many2one(related="service_id.product_id", readonly=True)
-    display_name = fields.Text(related="service_id.display_name", readonly=True)
+    # Text, as repair_service redefines it; odoo-ls compares with the base Char.
+    display_name = fields.Text(
+        related="service_id.display_name",  # odools: noqa: OLS03017
+        readonly=True,
+    )
     estimated_time = fields.Float(related="service_id.estimated_time", readonly=True)
     accepted = fields.Boolean()

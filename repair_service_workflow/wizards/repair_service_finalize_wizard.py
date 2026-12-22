@@ -54,7 +54,11 @@ class RepairServiceFinalizeWizardLine(models.TransientModel):
     # force_save="1" in the view makes the drop itself less likely.
     service_id = fields.Many2one("repair.service")
     product_id = fields.Many2one(related="service_id.product_id", readonly=True)
-    display_name = fields.Text(related="service_id.display_name", readonly=True)
+    # Text, as repair_service redefines it; odoo-ls compares with the base Char.
+    display_name = fields.Text(
+        related="service_id.display_name",  # odools: noqa: OLS03017
+        readonly=True,
+    )
     product_uom_qty = fields.Float(
         related="service_id.product_uom_qty", readonly=True, string="Invoiced"
     )

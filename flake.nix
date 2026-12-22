@@ -21,9 +21,8 @@
       url = "github:Avunu/fleet-addons/18.0";
       flake = false;
     };
-    # Until Avunu/payroll-addons merges payroll_hours_timesheet: then 18.0.
     avunu-payroll-addons = {
-      url = "github:Avunu/payroll-addons/feat/payroll-hours-tree";
+      url = "github:Avunu/payroll-addons/18.0";
       flake = false;
     };
     avunu-repair-addons = {
@@ -113,7 +112,7 @@
     # >>> odoo-nix: inputs (managed) >>>
     odoo-nix.url = "github:Avunu/odoo-nix/release";
     standards-profile = {
-      url = "github:Avunu/odoo-standards-profile/v1";
+      url = "github:Avunu/odoo-standards-profile/release";
       flake = false;
     };
     # <<< odoo-nix: inputs (managed) <<<

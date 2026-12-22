@@ -15,6 +15,8 @@
         "repair_purchase_order_parts",
         "shop_scheduling",
         "sale_management",
+        # service_policy, which the service quick-create defaults set
+        "sale_project",
     ],
     "data": [
         "security/ir.model.access.csv",

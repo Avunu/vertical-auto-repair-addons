@@ -205,6 +205,7 @@ override-dependencies = [
     "odoo-addon-edi_sale_endpoint" = { path = "../.odoo-nix/modules/edi-framework/edi_sale_endpoint" }
     "odoo-addon-edi_sale_input_oca" = { path = "../.odoo-nix/modules/edi-framework/edi_sale_input_oca" }
     "odoo-addon-edi_sale_oca" = { path = "../.odoo-nix/modules/edi-framework/edi_sale_oca" }
+    "odoo-addon-edi_sale_order_split_strategy" = { path = "../.odoo-nix/modules/edi-framework/edi_sale_order_split_strategy" }
     "odoo-addon-edi_sale_stock_oca" = { path = "../.odoo-nix/modules/edi-framework/edi_sale_stock_oca" }
     "odoo-addon-edi_sale_ubl_oca" = { path = "../.odoo-nix/modules/edi-framework/edi_sale_ubl_oca" }
     "odoo-addon-edi_sale_ubl_output_oca" = { path = "../.odoo-nix/modules/edi-framework/edi_sale_ubl_output_oca" }
@@ -344,6 +345,7 @@ override-dependencies = [
     "odoo-addon-project_purchase_link" = { path = "../.odoo-nix/modules/project/project_purchase_link" }
     "odoo-addon-project_reviewer" = { path = "../.odoo-nix/modules/project/project_reviewer" }
     "odoo-addon-project_role" = { path = "../.odoo-nix/modules/project/project_role" }
+    "odoo-addon-project_sale_link" = { path = "../.odoo-nix/modules/project/project_sale_link" }
     "odoo-addon-project_sequence" = { path = "../.odoo-nix/modules/project/project_sequence" }
     "odoo-addon-project_share" = { path = "../.odoo-nix/modules/project/project_share" }
     "odoo-addon-project_stage_extra_info" = { path = "../.odoo-nix/modules/project/project_stage_extra_info" }
@@ -365,6 +367,7 @@ override-dependencies = [
     "odoo-addon-project_task_default_user" = { path = "../.odoo-nix/modules/project/project_task_default_user" }
     "odoo-addon-project_task_description_portal" = { path = "../.odoo-nix/modules/project/project_task_description_portal" }
     "odoo-addon-project_task_description_template" = { path = "../.odoo-nix/modules/project/project_task_description_template" }
+    "odoo-addon-project_task_manual_progress" = { path = "../.odoo-nix/modules/project/project_task_manual_progress" }
     "odoo-addon-project_task_material" = { path = "../.odoo-nix/modules/project/project_task_material" }
     "odoo-addon-project_task_name_with_id" = { path = "../.odoo-nix/modules/project/project_task_name_with_id" }
     "odoo-addon-project_task_note" = { path = "../.odoo-nix/modules/project/project_task_note" }
@@ -500,6 +503,7 @@ override-dependencies = [
     "odoo-addon-web_filter_header_button" = { path = "../.odoo-nix/modules/web/web_filter_header_button" }
     "odoo-addon-web_font_size_report_layout" = { path = "../.odoo-nix/modules/web/web_font_size_report_layout" }
     "odoo-addon-web_form_banner" = { path = "../.odoo-nix/modules/web/web_form_banner" }
+    "odoo-addon-web_global_search" = { path = "../.odoo-nix/modules/web-addons/web_global_search" }
     "odoo-addon-web_group_expand" = { path = "../.odoo-nix/modules/web/web_group_expand" }
     "odoo-addon-web_help" = { path = "../.odoo-nix/modules/web/web_help" }
     "odoo-addon-web_ir_actions_act_multi" = { path = "../.odoo-nix/modules/web/web_ir_actions_act_multi" }
@@ -570,6 +574,7 @@ packages = []
 [tool.uv.extra-build-dependencies]
 # >>> odoo-nix: sdist build deps (managed) >>>
 "docopt" = ["setuptools"]
+"gevent" = ["setuptools"]
 "llamaindex-edi" = ["setuptools"]
 "odoo" = ["setuptools"]
 "odoo-addon-fleet-vehicle-inspection" = ["setuptools"]
@@ -600,7 +605,7 @@ packages = []
 
 [tool.odoo-nix]
 schema = 1
-profile = "github:Avunu/odoo-standards-profile/v1"
+profile = "github:Avunu/odoo-standards-profile/release"
 
 [tool.odoo-nix.icons]
 src-icon = "assets/icons/vertical-auto-repair-addons.png"
