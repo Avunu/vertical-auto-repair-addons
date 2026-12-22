@@ -22,6 +22,7 @@ allowed_scopes = [
   "docs",
   "fleet_vehicle_simplify",
   "main",
+  "payroll_hours_repair",
   "release",
   "repair_purchase_order_match",
   "repair_service_productivity",
