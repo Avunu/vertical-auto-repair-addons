@@ -63,6 +63,23 @@
         "type": "github"
       }
     },
+    "avunu-payroll-addons": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1797948871,
+        "narHash": "sha256-+wEXBDU95yszM/ntmPsubIEdmShrexZz55sKEez2oXc=",
+        "owner": "Avunu",
+        "repo": "payroll-addons",
+        "rev": "4666a56735eebb3f1bfa66c72c0d57eb51cf8c7b",
+        "type": "github"
+      },
+      "original": {
+        "owner": "Avunu",
+        "ref": "feat/payroll-hours-tree",
+        "repo": "payroll-addons",
+        "type": "github"
+      }
+    },
     "avunu-repair-addons": {
       "flake": false,
       "locked": {
@@ -1055,6 +1072,7 @@
       "inputs": {
         "avunu-edi-addons": "avunu-edi-addons",
         "avunu-fleet-addons": "avunu-fleet-addons",
+        "avunu-payroll-addons": "avunu-payroll-addons",
         "avunu-repair-addons": "avunu-repair-addons",
         "avunu-shopfloor-app-addons": "avunu-shopfloor-app-addons",
         "avunu-web-addons": "avunu-web-addons",

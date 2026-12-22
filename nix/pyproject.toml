@@ -21,21 +21,22 @@ dependencies = [
     "odoo-addon-fleet_vehicle_inspection",
     "odoo-addon-fleet_vehicle_inspection_template",
     "odoo-addon-repair_fleet_vehicle",
-    "odoo-addon-repair_purchase_order_parts",
-    "odoo-addon-purchase_llamaindex_import",
-    "odoo-addon-queue_job",
-    "odoo-addon-repair_service_so_sync",
-    "odoo-addon-repair_timesheet_time_control",
+    "odoo-addon-payroll_hours_timesheet",
     "odoo-addon-repair_service",
     "odoo-addon-repair_scheduled_date_calendar_view",
     "odoo-addon-resource_booking",
-    "odoo-addon-hr_timesheet_sheet",
     "odoo-addon-repair_stage",
+    "odoo-addon-repair_service_so_sync",
+    "odoo-addon-repair_timesheet_time_control",
+    "odoo-addon-repair_purchase_order_parts",
+    "odoo-addon-purchase_llamaindex_import",
+    "odoo-addon-queue_job",
+    "odoo-addon-hr_timesheet_sheet",
     "odoo-addon-repair_order_template_service",
     "odoo-addon-shop_vehicle_catalog",
     "odoo-addon-l10n_us_gaap",
-    "typesafe_sdk",
     "pydantic",
+    "typesafe_sdk",
     # <<< odoo-nix: install set <<<
 ]
 
@@ -57,6 +58,7 @@ dev = [
     # Sibling Avunu addons reached only through another packaged addon: uv applies
     # [tool.uv.sources] to direct requirements, and these aren't on PyPI.
     "odoo-addon-llamaindex_document_import",
+    "odoo-addon-payroll_hours",
 ]
 
 [tool.uv]
@@ -318,6 +320,8 @@ override-dependencies = [
     "odoo-addon-partner_identification_import" = { path = "../.odoo-nix/modules/edi/partner_identification_import" }
     "odoo-addon-partner_repair_button" = { path = "../.odoo-nix/modules/repair/partner_repair_button" }
     "odoo-addon-password_security" = { path = "../.odoo-nix/modules/server-auth/password_security" }
+    "odoo-addon-payroll_hours" = { path = "../.odoo-nix/modules/payroll-addons/payroll_hours" }
+    "odoo-addon-payroll_hours_timesheet" = { path = "../.odoo-nix/modules/payroll-addons/payroll_hours_timesheet" }
     "odoo-addon-project_administrator_restricted_visibility" = { path = "../.odoo-nix/modules/project/project_administrator_restricted_visibility" }
     "odoo-addon-project_budget" = { path = "../.odoo-nix/modules/project/project_budget" }
     "odoo-addon-project_crm_postsale_automation" = { path = "../.odoo-nix/modules/project/project_crm_postsale_automation" }
@@ -573,6 +577,8 @@ packages = []
 "odoo-addon-hr-timesheet-sheet" = ["setuptools"]
 "odoo-addon-l10n-us-gaap" = ["setuptools"]
 "odoo-addon-llamaindex-document-import" = ["setuptools"]
+"odoo-addon-payroll-hours" = ["setuptools"]
+"odoo-addon-payroll-hours-timesheet" = ["setuptools"]
 "odoo-addon-purchase-llamaindex-import" = ["setuptools"]
 "odoo-addon-queue-job" = ["setuptools"]
 "odoo-addon-repair-fleet-vehicle" = ["setuptools"]

@@ -21,6 +21,11 @@
       url = "github:Avunu/fleet-addons/18.0";
       flake = false;
     };
+    # Until Avunu/payroll-addons merges payroll_hours_timesheet: then 18.0.
+    avunu-payroll-addons = {
+      url = "github:Avunu/payroll-addons/feat/payroll-hours-tree";
+      flake = false;
+    };
     avunu-repair-addons = {
       url = "github:Avunu/repair-addons/18.0";
       flake = false;
@@ -156,6 +161,10 @@
                 {
                   name = "fleet-addons";
                   src = inputs.avunu-fleet-addons;
+                }
+                {
+                  name = "payroll-addons";
+                  src = inputs.avunu-payroll-addons;
                 }
                 {
                   name = "repair-addons";

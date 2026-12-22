@@ -76,6 +76,16 @@
         "fleet_vehicle_simplify/static/description"
       ]
     },
+    "payroll_hours_repair": {
+      "component": "payroll_hours_repair-18.0",
+      "exclude-paths": [
+        "payroll_hours_repair/tests",
+        "payroll_hours_repair/readme",
+        "payroll_hours_repair/i18n",
+        "payroll_hours_repair/i18n_extra",
+        "payroll_hours_repair/static/description"
+      ]
+    },
     "repair_purchase_order_match": {
       "component": "repair_purchase_order_match-18.0",
       "exclude-paths": [

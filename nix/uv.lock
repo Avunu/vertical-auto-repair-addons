@@ -1903,6 +1903,34 @@ requires-dist = [
 ]
 
 [[package]]
+name = "odoo-addon-payroll-hours"
+version = "18.0.1.0.0"
+source = { directory = "../.odoo-nix/modules/payroll-addons/payroll_hours" }
+dependencies = [
+    { name = "odoo" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "odoo", specifier = "==18.0.*" }]
+
+[[package]]
+name = "odoo-addon-payroll-hours-timesheet"
+version = "18.0.1.0.0"
+source = { directory = "../.odoo-nix/modules/payroll-addons/payroll_hours_timesheet" }
+dependencies = [
+    { name = "odoo" },
+    { name = "odoo-addon-payroll-hours" },
+    { name = "odoo-addon-project-timesheet-time-control" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "odoo", specifier = "==18.0.*" },
+    { name = "odoo-addon-payroll-hours", specifier = "==18.0.*" },
+    { name = "odoo-addon-project-timesheet-time-control", specifier = "==18.0.*" },
+]
+
+[[package]]
 name = "odoo-addon-project-timesheet-time-control"
 version = "18.0.1.0.7"
 source = { registry = "https://pypi.org/simple" }
@@ -3127,6 +3155,7 @@ dependencies = [
     { name = "odoo-addon-fleet-vehicle-inspection-template" },
     { name = "odoo-addon-hr-timesheet-sheet" },
     { name = "odoo-addon-l10n-us-gaap" },
+    { name = "odoo-addon-payroll-hours-timesheet" },
     { name = "odoo-addon-purchase-llamaindex-import" },
     { name = "odoo-addon-queue-job" },
     { name = "odoo-addon-repair-fleet-vehicle" },
@@ -3150,6 +3179,7 @@ dev = [
     { name = "debugpy" },
     { name = "freezegun" },
     { name = "odoo-addon-llamaindex-document-import" },
+    { name = "odoo-addon-payroll-hours" },
     { name = "odoo-test-helper" },
     { name = "responses" },
     { name = "watchdog" },
@@ -3163,6 +3193,7 @@ requires-dist = [
     { name = "odoo-addon-fleet-vehicle-inspection-template", directory = "../.odoo-nix/modules/fleet/fleet_vehicle_inspection_template" },
     { name = "odoo-addon-hr-timesheet-sheet", directory = "../.odoo-nix/modules/timesheet/hr_timesheet_sheet" },
     { name = "odoo-addon-l10n-us-gaap", directory = "../.odoo-nix/modules/l10n-usa/l10n_us_gaap" },
+    { name = "odoo-addon-payroll-hours-timesheet", directory = "../.odoo-nix/modules/payroll-addons/payroll_hours_timesheet" },
     { name = "odoo-addon-purchase-llamaindex-import", directory = "../.odoo-nix/modules/edi-addons/purchase_llamaindex_import" },
     { name = "odoo-addon-queue-job", directory = "../.odoo-nix/modules/queue/queue_job" },
     { name = "odoo-addon-repair-fleet-vehicle", directory = "../.odoo-nix/modules/repair-addons/repair_fleet_vehicle" },
@@ -3186,6 +3217,7 @@ dev = [
     { name = "debugpy" },
     { name = "freezegun" },
     { name = "odoo-addon-llamaindex-document-import", directory = "../.odoo-nix/modules/edi-addons/llamaindex_document_import" },
+    { name = "odoo-addon-payroll-hours", directory = "../.odoo-nix/modules/payroll-addons/payroll_hours" },
     { name = "odoo-test-helper" },
     { name = "responses" },
     { name = "watchdog" },
