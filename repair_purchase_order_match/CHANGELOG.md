@@ -1,5 +1,12 @@
 # Changelog
 
+## [4.1.0](https://github.com/Avunu/vertical-auto-repair-addons/compare/repair_purchase_order_match-18.0.4.0.0...repair_purchase_order_match-18.0.4.1.0) (2026-12-23)
+
+
+### Features
+
+* create invoices from repairs, gallery photos, and MuK AI purchase order matching ([#76](https://github.com/Avunu/vertical-auto-repair-addons/issues/76)) ([9e5d92b](https://github.com/Avunu/vertical-auto-repair-addons/commit/9e5d92bd60f250557b2e32da59debcf45b969edb))
+
 ## [4.0.0](https://github.com/Avunu/vertical-auto-repair-addons/compare/repair_purchase_order_match-18.0.3.1.0...repair_purchase_order_match-18.0.4.0.0) (2026-12-11)
 
 
