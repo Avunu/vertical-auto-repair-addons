@@ -1,7 +1,10 @@
 # Copyright 2026 Avunu LLC (avu.nu)
 # License AGPL-3.0 or later (https://www.gnu.org/licenses/agpl.html).
 
+from lxml import etree
+
 from odoo.tests import TransactionCase, tagged
+from odoo.tools.safe_eval import safe_eval
 
 
 @tagged("post_install", "-at_install")
@@ -69,6 +72,45 @@ class TestRepairServiceWorkflow(TransactionCase):
         self.assertFalse(unaccepted.active)
         self.assertFalse(unaccepted.sale_line_id)
         self.assertNotIn(unaccepted, self.repair.repair_service_ids)
+
+    def test_create_invoice_confirms_the_sale_order(self):
+        action = self.repair.action_create_invoice()
+        order = self.repair.sale_order_id
+        self.assertEqual(order.state, "sale")
+        self.assertEqual(action["res_id"], order.id)
+        self.assertEqual(order.order_line.product_id, self.diag_fee)
+        self.assertFalse(order.picking_ids, "the repair moves the parts itself")
+
+    def test_create_invoice_confirms_an_open_quotation(self):
+        self.repair.action_create_sale_order()
+        order = self.repair.sale_order_id
+        self.assertEqual(order.state, "draft")
+        self.repair.action_create_invoice()
+        self.assertEqual(self.repair.sale_order_id, order)
+        self.assertEqual(order.state, "sale")
+
+    def test_a_service_created_from_the_line_is_in_hours(self):
+        arch = etree.fromstring(
+            self.env["repair.order"].get_view(
+                self.env.ref("repair.view_repair_order_form").id, "form"
+            )["arch"]
+        )
+        field = arch.find(
+            ".//field[@name='repair_service_ids']//field[@name='product_id']"
+        )
+        context = safe_eval(field.get("context"))
+        hour = self.env.ref("uom.product_uom_hour")
+        product = (
+            self.env["product.product"]
+            .with_context(**context)
+            .browse(
+                self.env["product.product"]
+                .with_context(**context)
+                .name_create("DPF")[0]
+            )
+        )
+        self.assertEqual(product.uom_id, hour)
+        self.assertEqual(product.uom_po_id, hour)
 
     def test_actual_time_sums_logged_lines(self):
         service = self._service(self.diag_fee)

@@ -11,6 +11,12 @@ Confirm/Finalize review wizards to the repair order Services tab.
   order is actually confirmed.
 - Clicking "End Repair" opens a wizard confirming the final billable parts and accepted
   services before the order is actually finalized.
+- **Create Invoice** on the repair order creates its sales order and confirms it at
+  once, without a quotation to send or confirm by hand. On an order that has an open
+  quotation it confirms that one. **Create Quotation** still makes a quotation. It makes
+  no accounting invoice: that is made from the sales order, as before.
+- A service product created from a service line is sold by the hour, like the hours it
+  is billed for.
 - Unaccepted services are archived (not billed) once a quotation is created from the
   repair order.
 

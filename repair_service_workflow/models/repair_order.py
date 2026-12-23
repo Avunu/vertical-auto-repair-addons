@@ -1,11 +1,15 @@
 # Copyright 2026 Avunu LLC (avu.nu)
 # License AGPL-3.0 or later (https://www.gnu.org/licenses/agpl.html).
 
-from odoo import _, models
+from odoo import _, fields, models
 
 
 class RepairOrder(models.Model):
     _inherit = "repair.order"
+
+    sale_order_state = fields.Selection(
+        related="sale_order_id.state", string="Sale Order Status"
+    )
 
     def action_create_sale_order(self):
         action = super().action_create_sale_order()
@@ -17,6 +21,18 @@ class RepairOrder(models.Model):
             {"active": False}
         )
         return action
+
+    def action_create_invoice(self):
+        """Bill the repair without a quotation first: create its sale order (or
+        take the quotation it already has) and confirm it.
+        """
+        self.ensure_one()
+        if not self.sale_order_id:
+            self.action_create_sale_order()
+        order = self.sale_order_id
+        if order.state in ("draft", "sent"):
+            order.action_confirm()
+        return self.action_view_sale_order()
 
     def action_validate(self):
         self.ensure_one()
