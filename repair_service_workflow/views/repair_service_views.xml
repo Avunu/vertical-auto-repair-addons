@@ -16,6 +16,8 @@
                 expr="//field[@name='repair_service_ids']//field[@name='product_id']"
                 position="before"
             >
+                <!-- A service created from the line is sold by the hour, as its
+                     quantity is the time logged. -->
                 <!-- has_running_timer isn't displayed - it's read by
                      repair_order_form_controller_patch.js to confirm before
                      saving an unaccepted service that still has a running
@@ -34,7 +36,7 @@
             >
                 <attribute
                     name="context"
-                >{'default_purchase_ok': False, 'default_type': 'service', 'default_service_policy': 'ordered_prepaid'}</attribute>
+                >{'default_purchase_ok': False, 'default_type': 'service', 'default_service_policy': 'ordered_prepaid', 'default_uom_id': %(uom.product_uom_hour)d, 'default_uom_po_id': %(uom.product_uom_hour)d}</attribute>
             </xpath>
             <xpath
                 expr="//field[@name='repair_service_ids']//field[@name='product_uom']"

@@ -56,11 +56,14 @@ sides are internal notes on the order, so the customer never sees them.
   (iPadOS 16.4+). Office users get Odoo's own desktop notifications once they allow them
   in their browser.
 - **Repair Notes:** every message from a technician (the timer tray's notes and the
-  new-part messages included) also goes at the bottom of the order's Repair Notes, under
-  who wrote it and when; photos are counted there and stay in the conversation. The
-  office edits the notes like any field, and they print at the bottom of the repair
-  order. The office's own notes in the chatter stay out of them. The app shows the notes
-  read-only.
+  new-part messages included) also goes at the bottom of the order's Repair Notes, as
+  written, without its author and time (the conversation has them); photos are counted
+  there and stay in the conversation. The office edits the notes like any field, and
+  they print at the bottom of the repair order. The office's own notes in the chatter
+  stay out of them. The app shows the notes read-only.
+  `repair.order.shop_last_message_id` is set once the message and the notes are saved,
+  for automation rules to act on.
+- **Photos** come from the camera or from the device's gallery, several at a time.
 
 ## Parts that aren't in the catalog
 
@@ -118,7 +121,8 @@ Scanning reads 1D codes, QR, Data Matrix and PDF417 through the camera: the brow
 own `BarcodeDetector` where it has one, else ZXing compiled to WebAssembly (iPad
 Safari), which is part of the build, not fetched from a CDN. A Bluetooth or USB scanner
 that types the code works anywhere outside a text field. Photos are taken with the rear
-camera and downscaled to 1600 px JPEG on the device before upload.
+camera, or picked from the photo library, and downscaled to 1600 px JPEG on the device
+before upload.
 
 ## Replacing shopfloor_repair
 

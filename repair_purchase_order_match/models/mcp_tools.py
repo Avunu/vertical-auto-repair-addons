@@ -18,8 +18,8 @@ class MCPMixin(models.AbstractModel):
             "likely belong to. Returns the single best guess with a "
             "confidence score, not a ranked list - use "
             "link_purchase_order_to_repair to confirm it, or link a "
-            "different repair order if this guess is wrong. Requires the "
-            "Repair Matching API key to be configured (Settings > Purchase)."
+            "different repair order if this guess is wrong. Requires a "
+            "Default Decision Model (MuK AI > Configuration > Providers)."
         ),
         input_schema={
             "type": "object",
@@ -39,10 +39,10 @@ class MCPMixin(models.AbstractModel):
             raise UserError(_("Purchase order %s not found.", purchase_order_id))
         # Runs with the user's own rights: the purchase order must be
         # readable and only the repair orders the user can read are offered
-        # to TypeSafe as candidates.
+        # to the decision model as candidates.
         po.check_access("read")
         self.env["repair.order"].check_access("read")
-        match = po._repair_match_via_typesafe()
+        match = po._repair_match_via_decision()
         if not match:
             return {"match": None}
         repair, confidence = match

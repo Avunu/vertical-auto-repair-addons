@@ -3,8 +3,6 @@
 
 import base64
 import io
-from datetime import datetime
-from unittest.mock import patch
 
 from PIL import Image
 
@@ -117,20 +115,22 @@ class TestMessages(TechCase):
 
     def test_every_message_goes_at_the_bottom_of_the_repair_notes(self):
         """The office's own notes (edited or not) stay; each message from the
-        shop goes below them, under who wrote it and when."""
+        shop goes below them, as it was written: no name, no time."""
         self.repair.internal_notes = "<p>Customer waiting</p>"
-        start = datetime(2026, 12, 11, 14, 5)
-        with patch.object(type(self.app), "_now", lambda self: start):
-            self.app.post_message(repair_id=self.repair.id, body="Rotors are <thin>")
-            self.app.add_note(repair_id=self.repair.id, note="Paused: waiting")
-        notes = str(self.repair.internal_notes)
-        self.assertTrue(notes.startswith("<p>Customer waiting</p>"))
-        self.assertIn(
-            f"<strong>[{self.technician.display_name}]</strong> 2026-12-11 2:05 PM",
-            notes,
+        self.app.post_message(repair_id=self.repair.id, body="Rotors are <thin>")
+        self.app.add_note(repair_id=self.repair.id, note="Paused: waiting")
+        self.assertEqual(
+            str(self.repair.internal_notes),
+            "<p>Customer waiting</p><p>Rotors are &lt;thin&gt;</p>"
+            "<p>Paused: waiting</p>",
         )
-        self.assertIn("Rotors are &lt;thin&gt;", notes, "the text is escaped")
-        self.assertLess(notes.index("Rotors"), notes.index("Paused: waiting"))
+
+    def test_the_last_message_from_the_shop_is_marked(self):
+        self.app.post_message(repair_id=self.repair.id, body="Rotors are thin")
+        message = self.repair.message_ids[:1]
+        self.assertEqual(self.repair.shop_last_message_id, message)
+        self.office_note("Order them")
+        self.assertEqual(self.repair.shop_last_message_id, message)
 
     def test_photos_are_counted_in_the_repair_notes(self):
         image = f"data:image/png;base64,{pixel()}"

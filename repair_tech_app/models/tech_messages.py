@@ -7,7 +7,7 @@ from collections import Counter
 
 from markupsafe import Markup, escape
 
-from odoo import _, fields, models
+from odoo import _, models
 from odoo.exceptions import UserError
 from odoo.tools import formataddr
 
@@ -213,7 +213,7 @@ class RepairTechApp(models.AbstractModel):
         # the server's default sender, under the technician's name.
         default_from = self.env["ir.mail_server"].sudo()._get_default_from_address()
         self._append_repair_note(repair, text, len(attachments))
-        return repair.message_post(
+        message = repair.message_post(
             body=escape(text).replace("\n", Markup("<br/>")),
             message_type="comment",
             subtype_xmlid="mail.mt_note",
@@ -223,15 +223,15 @@ class RepairTechApp(models.AbstractModel):
             or repair.company_id.email_formatted
             or formataddr((user.name, default_from or "noreply@localhost")),
         )
+        # Last: what an automation rule on this field reads (the notes, the
+        # conversation) is all there.
+        repair.sudo().shop_last_message_id = message
+        return message
 
     def _append_repair_note(self, repair, text, photo_count):
         """Every message from the shop also goes at the bottom of the order's
-        Repair Notes, under who wrote it and when: the office edits them
-        there, and they print on the repair order."""
-        user = self.env.user
-        stamp = fields.Datetime.context_timestamp(user, self._now()).strftime(
-            "%Y-%m-%d %-I:%M %p"
-        )
+        Repair Notes, without its author and time (the conversation has them):
+        the office edits the notes there, and they print on the repair order."""
         lines = [escape(text).replace("\n", Markup("<br/>"))] if text else []
         if photo_count:
             lines.append(
@@ -242,11 +242,7 @@ class RepairTechApp(models.AbstractModel):
                     else _("(%s photos, in the conversation)", photo_count)
                 )
             )
-        note = Markup("<p><strong>[%s]</strong> %s<br/>%s</p>") % (
-            user.display_name,
-            stamp,
-            Markup("<br/>").join(lines),
-        )
+        note = Markup("<p>%s</p>") % Markup("<br/>").join(lines)
         # sudo: a technician who may message a job may add to its notes,
         # whatever their rights on the order's other fields.
         repair = repair.sudo()

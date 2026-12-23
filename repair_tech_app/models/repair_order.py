@@ -1,7 +1,7 @@
 # Copyright 2026 Avunu LLC (avu.nu)
 # License AGPL-3.0 or later (https://www.gnu.org/licenses/agpl.html).
 
-from odoo import models
+from odoo import fields, models
 
 # The two sides of a job's conversation are internal notes on the order: a
 # technician's from the app, the office's from the chatter's "Log note" or a
@@ -12,6 +12,18 @@ SHOP_SUBTYPES = ("mail.mt_note", "repair_tech_app.mt_repair_technician_note")
 
 class RepairOrder(models.Model):
     _inherit = "repair.order"
+
+    shop_last_message_id = fields.Many2one(
+        "mail.message",
+        string="Last Shop Message",
+        help="The last message a technician sent from the app. Set after the "
+        "message and the Repair Notes are saved, so an automation rule can act "
+        "on it.",
+        readonly=True,
+        copy=False,
+        index="btree_not_null",
+        ondelete="set null",
+    )
 
     def _shop_subtype_ids(self):
         return [

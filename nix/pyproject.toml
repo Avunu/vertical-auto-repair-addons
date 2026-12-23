@@ -36,7 +36,6 @@ dependencies = [
     "odoo-addon-shop_vehicle_catalog",
     "odoo-addon-l10n_us_gaap",
     "pydantic",
-    "typesafe_sdk",
     # <<< odoo-nix: install set <<<
 ]
 

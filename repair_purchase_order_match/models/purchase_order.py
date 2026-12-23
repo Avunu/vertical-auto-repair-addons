@@ -4,17 +4,17 @@ import logging
 import re
 
 from markupsafe import Markup
-from typesafe_sdk import Choice, TypeSafeClient, TypeSafeError
 
 from odoo import _, api, fields, models, tools
 from odoo.exceptions import UserError
 from odoo.tools.misc import formatLang
 
-from .typesafe_utils import typesafe_format_datetime
+from .decision_utils import decision_format_datetime
 
 _logger = logging.getLogger(__name__)
 
 CANDIDATE_LIMIT = 25
+NO_MATCH = "none"
 CONFIRM_TOKEN_SCOPE = "repair_purchase_order_match-confirm"
 
 
@@ -472,14 +472,14 @@ class PurchaseOrder(models.Model):
         return int(digits[-1]) if digits else None
 
     # ----------------------------------------------------------
-    # Matching (TypeSafe)
+    # Matching (decision model)
     # ----------------------------------------------------------
 
     def _repair_auto_link_or_suggest(self):
         """Link this purchase order to the repair order its own PO number
         names, if it names one (the shop sends its repair order number to
-        vendors as the PO number). Otherwise ask TypeSafe which open repair
-        order it most likely belongs to, and post a confirm-to-link
+        vendors as the PO number). Otherwise ask the decision model which open
+        repair order it most likely belongs to, and post a confirm-to-link
         suggestion on both records' chatter - that guess is never linked
         without a click on the chatter button (see
         `_link_to_repair_order`, called from the controller it posts to).
@@ -495,7 +495,7 @@ class PurchaseOrder(models.Model):
             else:
                 self._link_to_repair_order(referenced, automatic=True)
             return
-        match = self._repair_match_via_typesafe()
+        match = self._repair_match_via_decision()
         if match:
             repair, confidence = match
             self._post_repair_match_suggestion(repair, confidence)
@@ -511,59 +511,61 @@ class PurchaseOrder(models.Model):
                 outstanding=True,
             )
 
-    def _repair_match_via_typesafe(self):
-        """Return (repair.order, confidence 0-1) for TypeSafe's best guess
-        at which open repair order this purchase order belongs to, or
-        `None` when matching can't run (no API key configured, or no
-        candidate repair orders) or the request fails.
+    def _repair_match_via_decision(self):
+        """Return (repair.order, confidence 0-1) for the decision model's best
+        guess at which open repair order this purchase order belongs to, or
+        `None` when it picks none of them, or can't be asked: no candidate
+        repair orders, no decision model configured, or the request failed.
+
+        The model is MuK AI's (`muk_ai.decision`): each provider's Default
+        Decision Model in list order, TypeSafe's first as shipped. Every
+        decision is in MuK AI > Reports > Decision Logs.
         """
         self.ensure_one()
-        api_key = (
-            self.env["ir.config_parameter"]
-            .sudo()
-            .get_param("repair_purchase_order_match.typesafe_api_key")
-        )
-        if not api_key:
-            return None
         candidates = self._repair_match_candidate_repairs()
         if not candidates:
             return None
-
         criteria = {
-            str(repair.id): repair._typesafe_match_criteria() for repair in candidates
+            str(repair.id): repair._repair_match_decision_criteria()
+            for repair in candidates
         }
+        criteria[NO_MATCH] = (
+            "None of these repair orders: stock for the shop, or a job not listed."
+        )
         try:
-            with TypeSafeClient(api_key=api_key) as client:
-                response = client.system_one(
-                    state=self._typesafe_match_state(),
-                    questions={
-                        "matching_ro": Choice(
-                            instructions=(
-                                "Which repair order does this purchase "
-                                "order's parts most likely belong to?"
-                            ),
-                            criteria=criteria,
-                        )
+            # sudo: whoever may match has no right on the AI providers
+            result = (
+                self.env["muk_ai.decision"]
+                .sudo()
+                ._decide(
+                    self._repair_match_decision_state(),
+                    {
+                        "matching_ro": {
+                            "type": "choice",
+                            "instructions": "Which repair order does this purchase "
+                            "order's parts most likely belong to?",
+                            "criteria": criteria,
+                        }
                     },
+                    record=self,
+                    origin="repair_purchase_order_match",
                 )
-        except TypeSafeError:
-            _logger.exception(
-                "TypeSafe repair-order matching failed for purchase order %s",
+            )
+        except UserError as error:
+            _logger.warning(
+                "No decision on the repair order of purchase order %s: %s",
                 self.name,
+                error,
             )
             return None
-
-        answer = response.choices.get("matching_ro")
-        if not answer:
-            return None
-        repair = self.env["repair.order"].browse(int(answer.choice))
-        if not repair.exists():
-            return None
-        return repair, answer.confidence
+        answer = result["answers"].get("matching_ro") or {}
+        # Only a repair order it was offered: the answer comes from outside.
+        repair = candidates.filtered(lambda r: str(r.id) == answer.get("choice"))
+        return (repair, answer.get("confidence") or 0.0) if repair else None
 
     def _repair_match_candidate_repairs(self, limit=CANDIDATE_LIMIT):
         """Open repair orders with enough vehicle/customer-concern context
-        to be worth offering TypeSafe as a candidate, most recently
+        to be worth offering as a candidate, most recently
         scheduled first, capped at `limit` to keep the request bounded.
         """
         self.ensure_one()
@@ -577,8 +579,8 @@ class PurchaseOrder(models.Model):
             limit=limit,
         )
 
-    def _typesafe_match_state(self):
-        """This purchase order, described for TypeSafe: vendor, order
+    def _repair_match_decision_state(self):
+        """This purchase order, described for the decision model: vendor, order
         date, and its lines (part number, description, price, quantity).
         """
         self.ensure_one()
@@ -594,7 +596,7 @@ class PurchaseOrder(models.Model):
         ]
         return {
             "vendor": self.partner_id.name,
-            "Order Date": typesafe_format_datetime(self.date_order),
+            "Order Date": decision_format_datetime(self.date_order),
             "lines": lines,
         }
 

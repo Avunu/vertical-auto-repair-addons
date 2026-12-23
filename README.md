@@ -30,7 +30,7 @@ A repair order's inspections feed both the customer's report and the estimate.
 | [`shop_scheduling`](shop_scheduling/README.md)                         | Books repair orders into OCA `resource_booking` appointments: a slot is offered when any qualified technician is free, the job goes to one of them, and the appointment and the repair order's date, duration and technician stay in sync                                              | AGPL-3.0-or-later |
 | [`repair_service_workflow`](repair_service_workflow/README.md)         | Customer acceptance and estimated/actual time for each service on the repair order's Services tab, with review wizards at Confirm Repair and End Repair; unaccepted services are archived, not billed, once a quotation is created                                                     | AGPL-3.0-or-later |
 | `repair_service_productivity`                                          | Computes the Timesheets app's Billable Time and Non-billable Time for repair work: each technician gets their share of a service's invoiced time once the repair order has been invoiced, and clocked attendance beyond that is non-billable; adds an Estimated vs Actual Time measure | AGPL-3.0-or-later |
-| [`repair_purchase_order_match`](repair_purchase_order_match/README.md) | Links a purchase order imported from an emailed or EDI document to its repair order: automatically when its PO number is a repair order number, otherwise through a TypeSafe AI suggestion that a user confirms from the chatter. Both steps are also available as `muk_mcp` tools     | AGPL-3.0-or-later |
+| [`repair_purchase_order_match`](repair_purchase_order_match/README.md) | Links a purchase order imported from an emailed or EDI document to its repair order: automatically when its PO number is a repair order number, otherwise through an AI suggestion that a user confirms from the chatter. Both steps are also available as `muk_mcp` tools     | AGPL-3.0-or-later |
 
 ### Technician app and job board
 
@@ -85,7 +85,7 @@ odoo module add Avunu/vertical-auto-repair-addons 18.0
 Add the repositories listed under Dependencies the same way.
 
 Some modules need setting up after install: appointment types and bookable technicians
-for `shop_scheduling`, a TypeSafe API key for `repair_purchase_order_match`, and the
+for `shop_scheduling`, a MuK AI decision model for `repair_purchase_order_match`, and the
 Technician group, employees and a timesheet project for the technician app. Their
 READMEs give the steps.
 
@@ -105,7 +105,7 @@ need; each Avunu repository's README lists what its own modules need in turn.
 | `shop_scheduling`             | `repair_service` and `repair_scheduled_date_calendar_view` ([OCA/repair](https://github.com/OCA/repair)), `resource_booking` ([OCA/calendar](https://github.com/OCA/calendar)), `shop_inspection` (this repository)                                                                                                                                                                                                                                                        | none            |
 | `repair_service_workflow`     | `repair_service_so_sync`, `repair_timesheet_time_control` and `repair_purchase_order_parts` ([Avunu/repair-addons](https://github.com/Avunu/repair-addons)), `shop_scheduling` (this repository)                                                                                                                                                                                                                                                                           | none            |
 | `repair_service_productivity` | `hr_timesheet_sheet` ([OCA/timesheet](https://github.com/OCA/timesheet)), `repair_service_workflow` (this repository)                                                                                                                                                                                                                                                                                                                                                      | none            |
-| `repair_purchase_order_match` | `edi_purchase_oca` ([OCA/edi-framework](https://github.com/OCA/edi-framework)), `queue_job` ([OCA/queue](https://github.com/OCA/queue)), `muk_mcp` ([muk-it/odoo-modules](https://github.com/muk-it/odoo-modules)), `repair_purchase_order_parts` and `repair_fleet_vehicle` ([Avunu/repair-addons](https://github.com/Avunu/repair-addons)), `edi_purchase_order_import` ([Avunu/edi-addons](https://github.com/Avunu/edi-addons))                                        | `typesafe_sdk`  |
+| `repair_purchase_order_match` | `edi_purchase_oca` ([OCA/edi-framework](https://github.com/OCA/edi-framework)), `queue_job` ([OCA/queue](https://github.com/OCA/queue)), `muk_mcp` and `muk_ai_decision` ([muk-it/odoo-modules](https://github.com/muk-it/odoo-modules)), `repair_purchase_order_parts` and `repair_fleet_vehicle` ([Avunu/repair-addons](https://github.com/Avunu/repair-addons)), `edi_purchase_order_import` ([Avunu/edi-addons](https://github.com/Avunu/edi-addons))                                        | none            |
 | `repair_tech_api`             | `repair_stage` ([Avunu/repair-addons](https://github.com/Avunu/repair-addons)), `shop_inspection` and `shop_scheduling` (this repository)                                                                                                                                                                                                                                                                                                                                  | `pydantic`      |
 | `repair_tech_board`           | `repair_tech_api` (this repository)                                                                                                                                                                                                                                                                                                                                                                                                                                        | none            |
 | `repair_tech_app`             | `repair_timesheet_time_control` ([Avunu/repair-addons](https://github.com/Avunu/repair-addons)), `repair_tech_api`, `repair_service_workflow`, `shop_inspection` and `shop_scheduling` (this repository)                                                                                                                                                                                                                                                                   | `pydantic`      |
@@ -164,8 +164,8 @@ Notes:
   `repair_tech_app`'s frontend also has its own unit tests: `pnpm test` in the addon.
   Its test products use `RTA-TEST-*` barcodes, because `product.barcode` is unique
   across the database.
-- `repair_purchase_order_match` needs `typesafe_sdk` installed even to run its tests;
-  they replace the TypeSafe client with a mock, so no API key is needed.
+- `repair_purchase_order_match`'s tests replace the decision model with a mock, so no API
+  key is needed.
 - `shop_demo`, `fleet_vehicle_simplify` and `repair_service_productivity` have no
   automated tests.
 

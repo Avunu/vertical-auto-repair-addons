@@ -4,7 +4,7 @@ from odoo import _, api, fields, models
 from odoo.exceptions import UserError
 from odoo.tools import html2plaintext
 
-from .typesafe_utils import typesafe_format_datetime
+from .decision_utils import decision_format_datetime
 
 
 class RepairOrder(models.Model):
@@ -59,24 +59,25 @@ class RepairOrder(models.Model):
         self.ensure_one()
         return self._get_html_link(title=self._repair_reference())
 
-    def _typesafe_match_criteria(self):
-        """This repair order, described for the matching service as one named option
-        of the "matching_ro" choice - vehicle info and the customer's own
-        words, the same fields a service writer would use to recognize
-        which job a vendor's part is for.
+    def _repair_match_decision_criteria(self):
+        """This repair order, described as one named option of the
+        "matching_ro" choice - vehicle info and the customer's own words, the
+        same fields a service writer would use to recognize which job a
+        vendor's part is for.
         """
         self.ensure_one()
         vehicle = self.vehicle_id
         model = vehicle.model_id
-        return {
-            "Repair Date": typesafe_format_datetime(self.schedule_date),
+        details = {
+            "Repair Date": decision_format_datetime(self.schedule_date),
             "Manufacturer": model.brand_id.name if model else None,
             "Model": model.name if model else None,
             "Model Year": vehicle.model_year or None,
-            "customer concerns": (
+            "Customer Concerns": (
                 html2plaintext(self.customer_concern) if self.customer_concern else None
             ),
         }
+        return "; ".join(f"{key}: {value}" for key, value in details.items() if value)
 
     def action_match_order(self):
         """Header button: pick, in a dialog, the purchase order this repair

@@ -29,4 +29,23 @@
             </xpath>
         </field>
     </record>
+
+    <!-- Billing a repair without going through a quotation: the sale order is
+         created confirmed. An open quotation is confirmed instead. -->
+    <record id="view_repair_order_form_create_invoice" model="ir.ui.view">
+        <field name="name">repair.order.form.create.invoice</field>
+        <field name="model">repair.order</field>
+        <field name="inherit_id" ref="repair.view_repair_order_form" />
+        <field name="arch" type="xml">
+            <button name="action_create_sale_order" position="before">
+                <field name="sale_order_state" invisible="1" />
+                <button
+                    name="action_create_invoice"
+                    type="object"
+                    string="Create Invoice"
+                    invisible="state == 'cancel' or sale_order_state in ('sale', 'cancel')"
+                />
+            </button>
+        </field>
+    </record>
 </odoo>

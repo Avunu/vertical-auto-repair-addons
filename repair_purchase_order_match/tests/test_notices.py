@@ -21,7 +21,6 @@ from odoo.addons.queue_job.tests.common import trap_jobs
 from odoo.addons.repair_purchase_order_match.controllers.main import (
     RepairPurchaseOrderMatchController,
 )
-from odoo.addons.repair_purchase_order_match.models import purchase_order as po_module
 
 ALIAS_NAME = "documents"
 ALIAS_DOMAIN = "match-notice-test.example"
@@ -93,9 +92,6 @@ class TestMatchNotices(TransactionCase):
         cls.vehicle_model = cls.env["fleet.vehicle.model"].create(
             {"name": "Notice Model", "brand_id": brand.id}
         )
-        cls.env["ir.config_parameter"].sudo().set_param(
-            "repair_purchase_order_match.typesafe_api_key", "test-key"
-        )
         internal = ref("base.group_user")
         # two people of the notify group: one prefers email, to show it makes
         # no difference; a mechanic who follows repair orders' notes
@@ -150,7 +146,10 @@ class TestMatchNotices(TransactionCase):
         params.set_param(
             PARAM + "import_user_id", str(cls.env.ref("base.user_root").id)
         )
-        cls.env["llamaindex.rule"].create(
+        rules = cls.env["llamaindex.rule"].with_context(active_test=False)
+        # A deployment's own rule may be there already: codes are unique.
+        rules.search([("code", "=", "purchase_order")]).unlink()
+        rules.create(
             {
                 "name": "Vendor order confirmation",
                 "code": "purchase_order",
@@ -279,22 +278,28 @@ class TestMatchNotices(TransactionCase):
         )
         return po
 
-    def _patch_typesafe(self, repair):
-        answer = MagicMock()
-        answer.choice = str(repair.id)
-        answer.confidence = 0.9
-        client = MagicMock()
-        client.__enter__.return_value = client
-        client.__exit__.return_value = False
-        client.system_one.return_value.choices = {"matching_ro": answer}
-        return patch.object(po_module, "TypeSafeClient", return_value=client)
+    def _patch_decision(self, repair=None):
+        answer = {
+            "type": "choice",
+            "choice": str(repair.id) if repair else "none",
+            "confidence": 0.9,
+        }
+        return patch.object(
+            type(self.env["muk_ai.decision"]),
+            "_decide",
+            return_value={
+                "model": "test",
+                "answers": {"matching_ro": answer},
+                "log_id": 0,
+            },
+        )
 
     def _suggested(self, n, repair=None):
-        """An imported order with TypeSafe's suggestion for `repair`
+        """An imported order with Odoo's suggestion for `repair`
         posted (by the queue job)."""
         repair = repair or self._repair()
         po = self._receive(n)
-        with self._patch_typesafe(repair):
+        with self._patch_decision(repair):
             po._repair_auto_match_job()
         return po, repair
 
@@ -420,8 +425,8 @@ class TestMatchNotices(TransactionCase):
 
     def test_could_not_suggest_and_closed_repair_notices_are_outstanding_emails(self):
         po = self._receive(3)
-        with self._patch_typesafe(self._repair()) as patcher:
-            patcher.return_value.system_one.return_value.choices = {}
+        self._repair()
+        with self._patch_decision():
             po._repair_auto_match_job()
         failed = self._notices(po, outstanding=True)[-1]
         self.assertIn("could not suggest", failed.body)
@@ -636,7 +641,7 @@ class TestMatchNotices(TransactionCase):
         repair = self._repair()
         po._link_to_repair_order(repair)
         count = len(po.message_ids)
-        with self._patch_typesafe(self._repair()):
+        with self._patch_decision(self._repair()):
             po._repair_auto_match_job()
         self.assertEqual(len(po.message_ids), count)
 
@@ -671,7 +676,7 @@ class TestMatchNotices(TransactionCase):
         clears it when the order is later matched by the job."""
         repair = self._repair()
         po = self._receive(80)
-        with self._patch_typesafe(repair):
+        with self._patch_decision(repair):
             po.with_user(self.gateway)._repair_auto_match_job()
         suggestion = self._notices(po, outstanding=True)[-1]
         self.assertIn("/repair_purchase_order_match/confirm", suggestion.body)
