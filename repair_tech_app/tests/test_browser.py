@@ -159,6 +159,8 @@ class TestTechAppInChrome(HttpCase):
                 () => control("Stop", row("Chrome Brake Job")), "the service's Stop");
             await tap("Stop timer");
             await until(() => !tray(), "the timer gone from the tray");
+            // The screen doesn't wait for the server; this test does.
+            await until(() => seen("Stopped Chrome Brake Job"), "the server's answer");
             """,
         )
         self.assertFalse(self.env["repair.tech.timer"].search([]), "out of the tray")
@@ -188,6 +190,13 @@ class TestTechAppInChrome(HttpCase):
             await until(() => seen("Sent to the office"), "the message sent");
             await tap("Resume");
             await until(running, "the timer running again");
+            // The screen doesn't wait for the server; this test does: for the
+            // start, the pause, the message and the resume.
+            await until(
+                () => performance.getEntriesByType("resource").filter(
+                    (entry) => entry.name.endsWith("/perform") && entry.responseEnd
+                ).length === 4,
+                "the server's answers");
             """,
         )
         self.assertEqual(len(self.running_lines()), 1)
@@ -234,6 +243,54 @@ class TestTechAppInChrome(HttpCase):
             .inbox()["unread"],
             "reading the conversation marks it read",
         )
+
+    def test_work_through_an_outage(self):
+        """While a proxy answers 503 in Odoo's place, the technician times a
+        service and writes to the office; both arrive once Odoo is back."""
+        self.run_app(
+            f"/jobs/{self.repair.id}",
+            """
+            const online = window.fetch;
+            const back = () => {
+                window.fetch = online;
+                window.dispatchEvent(new Event("online"));
+            };
+            await until(() => seen("Chrome Brake Job"), "the service");
+            const read = (method) => performance.getEntriesByType("resource").some(
+                (entry) => entry.name.endsWith("/" + method) && entry.responseEnd);
+            await until(() => read("messages"), "the conversation read ahead");
+            window.fetch = async (url, ...rest) =>
+                String(url).includes("/web/dataset/call_kw/")
+                    ? new Response("down", {status: 503})
+                    : online(url, ...rest);
+            await tap("Start", row("Chrome Brake Job"));
+            const running = () => document.querySelector("[data-running-timer]");
+            await until(running, "the timer running without the server");
+            await until(() => seen("The server isn't answering"), "the banner");
+            await tap("Message the office");
+            await type("Message the office", "Rotors are scored");
+            await tap("Send");
+            await until(() => seen("Waiting to send"), "the message waiting");
+            await new Promise((resolve) => setTimeout(resolve, 2500));
+            await tap("Pause timer");
+            await until(() => seen("3 changes saved on this device"), "the count");
+            back();
+            await until(() => !seen("Waiting to send"), "the message sent");
+            await until(() => !seen("on this device"), "the banner gone");
+            await until(() => seen("Rotors are scored"), "it in the thread");
+            """,
+        )
+        line = self.env["account.analytic.line"].search(
+            [("repair_service_id", "=", self.service.id)]
+        )
+        self.assertEqual(len(line), 1)
+        self.assertGreater(line.unit_amount * 3600, 1.9, "the time between the taps")
+        self.assertLess(line.unit_amount * 3600, 15)
+        messages = self.repair.message_ids.filtered(
+            lambda m: "Rotors are scored" in (m.body or "")
+        )
+        self.assertEqual(len(messages), 1)
+        self.assertFalse(self.running_lines())
 
     def test_grade_an_inspection(self):
         item = self.env["fleet.vehicle.inspection.item"].create(

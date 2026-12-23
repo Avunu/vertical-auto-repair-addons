@@ -43,6 +43,7 @@ export interface RepairTechAppMethods {
   messages: MessagesMethod;
   new_part: NewPartMethod;
   parts: PartsMethod;
+  perform: PerformMethod;
   post_message: PostMessageMethod;
   push_key: PushKeyMethod;
   register_push: RegisterPushMethod;
@@ -549,7 +550,8 @@ export interface CatalogCategoriesMethod {
 export interface CatalogCategoriesParams {}
 /**
  * Clock in, or out. Clocking out stops a running job timer
- * (models/hr_employee.py).
+ * (models/hr_employee.py). ``clock_in`` says which one is meant: if the
+ * technician already is, nothing changes.
  *
  * This interface was referenced by `RepairTechApp`'s JSON-Schema
  * via the `definition` "ClockToggleMethod".
@@ -562,7 +564,9 @@ export interface ClockToggleMethod {
  * This interface was referenced by `RepairTechApp`'s JSON-Schema
  * via the `definition` "ClockToggleParams".
  */
-export interface ClockToggleParams {}
+export interface ClockToggleParams {
+  clock_in?: boolean | null;
+}
 /**
  * The technician's day: clocked in or not, and their timers.
  *
@@ -1064,6 +1068,54 @@ export interface PartsMethod {
  */
 export interface PartsParams {
   repair_id: number;
+}
+/**
+ * Do what the technician did on the device ``seconds_ago``, as of
+ * then, once: the same ``key`` again does nothing.
+ *
+ * An age rather than a time, so a tablet whose clock is wrong still
+ * logs the right hours. ``uid`` is who did it: on a shared tablet
+ * someone else may be signed in by the time it is sent, and it isn't
+ * theirs to send.
+ *
+ * This interface was referenced by `RepairTechApp`'s JSON-Schema
+ * via the `definition` "PerformMethod".
+ */
+export interface PerformMethod {
+  params: PerformParams;
+  result: Performed;
+}
+/**
+ * This interface was referenced by `RepairTechApp`'s JSON-Schema
+ * via the `definition` "PerformParams".
+ */
+export interface PerformParams {
+  key: string;
+  method: "add_note" | "add_photo" | "clock_toggle" | "post_message" | "timer_pause" | "timer_start" | "timer_stop";
+  params: {
+    [k: string]: unknown | undefined;
+  };
+  seconds_ago?: number;
+  uid: number;
+}
+/**
+ * What became of an action the device sent (``perform``).
+ *
+ * This interface was referenced by `RepairTechApp`'s JSON-Schema
+ * via the `definition` "Performed".
+ */
+export interface Performed {
+  /**
+   * What the action's own facade returns, when it was done.
+   */
+  result: {
+    [k: string]: unknown | undefined;
+  };
+  /**
+   * ``repeated``: it had arrived before. ``other_user``: it was someone
+   * else's, so nothing was done.
+   */
+  status: "done" | "repeated" | "other_user";
 }
 /**
  * Send the office a message on a job, with photos (base64, bare or

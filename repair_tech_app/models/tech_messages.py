@@ -222,6 +222,8 @@ class RepairTechApp(models.AbstractModel):
             email_from=user.email_formatted
             or repair.company_id.email_formatted
             or formataddr((user.name, default_from or "noreply@localhost")),
+            # A message saved on the device keeps the time it was written.
+            date=self._now(),
         )
         # Last: what an automation rule on this field reads (the notes, the
         # conversation) is all there.

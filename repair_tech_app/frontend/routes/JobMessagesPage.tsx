@@ -31,8 +31,9 @@ import {useHref} from "../components/links";
 import {Page} from "../components/Page";
 import {PhotoButton} from "../components/PhotoButton";
 import {PushPrompt} from "../components/PushPrompt";
-import {facade, useCacheWriter, useFacadeMutation} from "../data/queries";
-import {epochMs, formatDay, formatTime} from "../lib/time";
+import {type PendingMessage, pendingMessages, photoUrl} from "../data/pending";
+import {facade, useCacheWriter, useFacadeMutation, useSavedActions, useSavedMutation} from "../data/queries";
+import {epochMs, formatDay, formatTime, isoDateTime} from "../lib/time";
 
 const route = getRouteApi("/jobs/$jobId/messages");
 
@@ -56,6 +57,7 @@ export function JobMessagesPage() {
     const {data: thread} = useSuspenseQuery({...facade("messages", {repair_id: jobId}), refetchInterval: POLL_MS});
     const href = useHref();
     const writeCache = useCacheWriter();
+    const waiting = pendingMessages(jobId, useSavedActions());
     const [viewing, setViewing] = useState<number | null>(null);
     const end = useRef<HTMLDivElement>(null);
 
@@ -72,7 +74,7 @@ export function JobMessagesPage() {
     }, [lastUnread, jobId, markRead]);
 
     // Down to the newest message on opening, and whenever one arrives.
-    const last = thread.messages.at(-1)?.id;
+    const last = waiting.at(-1)?.key ?? thread.messages.at(-1)?.id;
     useEffect(() => {
         if (last !== undefined) {
             end.current?.scrollIntoView({block: "end"});
@@ -145,8 +147,11 @@ export function JobMessagesPage() {
                             </Fragment>
                         );
                     })}
+                    {waiting.map((message) => (
+                        <WaitingMessage key={message.key} message={message} />
+                    ))}
                 </ChatMessageList>
-                <Composer jobId={jobId} />
+                <Composer jobId={jobId} jobLabel={job.label} />
                 <div ref={end} />
             </VStack>
             <Lightbox
@@ -161,17 +166,54 @@ export function JobMessagesPage() {
     );
 }
 
-function Composer({jobId}: {jobId: number}) {
+/** One the office doesn't have yet. */
+function WaitingMessage({message}: {message: PendingMessage}) {
+    const timestamp = formatTime(isoDateTime(new Date(message.at)));
+    return (
+        <ChatMessage sender="user">
+            <ChatMessageBubble
+                metadata={
+                    message.refused ? (
+                        <ChatMessageMetadata timestamp={timestamp} status="error" />
+                    ) : (
+                        <ChatMessageMetadata timestamp={timestamp} footer="Waiting to send" />
+                    )
+                }
+            >
+                <VStack gap={2}>
+                    {message.body ? (
+                        <Text textWrap="pretty" display="block" xstyle={styles.lines}>
+                            {message.body}
+                        </Text>
+                    ) : null}
+                    {message.photos.length ? (
+                        <HStack gap={2} wrap="wrap">
+                            {message.photos.map((photo, index) => (
+                                // oxlint-disable-next-line react/no-array-index-key -- a sent message's photos don't move
+                                <Thumbnail key={index} src={photo} alt={`Photo ${index + 1}`} label={`Photo ${index + 1}`} />
+                            ))}
+                        </HStack>
+                    ) : null}
+                </VStack>
+            </ChatMessageBubble>
+        </ChatMessage>
+    );
+}
+
+function Composer({jobId, jobLabel}: {jobId: number; jobLabel: string}) {
     const notify = useNotify();
-    const writeCache = useCacheWriter();
     const [text, setText] = useState("");
     const [photos, setPhotos] = useState<{key: string; image: string; name: string}[]>([]);
-    const post = useFacadeMutation("post_message", {
-        onSuccess: (result) => {
-            writeCache("messages", {repair_id: jobId}, result);
+    const post = useSavedMutation("post_message", {
+        onError: notify.failed,
+        onSuccess: ({sent}) => {
             setText("");
             setPhotos([]);
-            notify.done("Sent to the office.");
+            if (sent) {
+                notify.done("Sent to the office.");
+            } else {
+                notify.saved();
+            }
         },
     });
     const canSend = text.trim().length > 0 || photos.length > 0;
@@ -190,7 +232,7 @@ function Composer({jobId}: {jobId: number}) {
                         {photos.map((photo) => (
                             <Thumbnail
                                 key={photo.key}
-                                src={`data:image/jpeg;base64,${photo.image}`}
+                                src={photoUrl(photo.image)}
                                 alt={photo.name}
                                 label={photo.name}
                                 onRemove={() => setPhotos((current) => current.filter((other) => other.key !== photo.key))}
@@ -210,10 +252,10 @@ function Composer({jobId}: {jobId: number}) {
                         isDisabled={!canSend}
                         isLoading={post.isPending}
                         onClick={() =>
-                            post.mutate(
-                                {repair_id: jobId, body: text, photos: photos.map((photo) => photo.image)},
-                                {onError: notify.failed}
-                            )
+                            post.mutate({
+                                params: {repair_id: jobId, body: text, photos: photos.map((photo) => photo.image)},
+                                label: `Message on ${jobLabel}`,
+                            })
                         }
                     />
                 </HStack>

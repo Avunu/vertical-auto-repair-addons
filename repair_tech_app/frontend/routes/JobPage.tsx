@@ -29,7 +29,8 @@ import {useNotify} from "../components/feedback";
 import {JobTabs} from "../components/JobTabs";
 import {useHref} from "../components/links";
 import {Page} from "../components/Page";
-import {facade, useCacheWriter, useFacadeMutation} from "../data/queries";
+import {withPendingJob} from "../data/pending";
+import {facade, useCacheWriter, useFacadeMutation, useSavedActions, useSavedMutation} from "../data/queries";
 import {STATE_BADGE} from "../lib/jobs";
 import {epochMs, formatHours} from "../lib/time";
 
@@ -42,7 +43,8 @@ const styles = stylex.create({
 
 export function JobPage() {
     const {jobId} = route.useParams();
-    const {data: job} = useSuspenseQuery(facade("job", {repair_id: jobId}));
+    const {data} = useSuspenseQuery(facade("job", {repair_id: jobId}));
+    const job = withPendingJob(data, useSavedActions());
     const href = useHref();
     const writeCache = useCacheWriter();
     const notify = useNotify();
@@ -90,7 +92,7 @@ export function JobPage() {
                         </VStack>
                     </Card>
                 ) : null}
-                <Services job={job} onChange={keep} />
+                <Services job={job} />
                 <Grid columns={{minWidth: 320, max: 2}} gap={4}>
                     <Messages job={job} />
                     <VehicleCard job={job} />
@@ -114,11 +116,19 @@ export function JobPage() {
     );
 }
 
-function Services({job, onChange}: {job: JobDetail; onChange: (job: JobDetail) => void}) {
+function Services({job}: {job: JobDetail}) {
     const notify = useNotify();
-    const start = useFacadeMutation("timer_start", {
-        onSuccess: (result, params) => {
-            onChange(result.job);
+    const start = useSavedMutation("timer_start", {
+        onError: notify.failed,
+        onSuccess: (outcome, {params}) => {
+            if (!outcome.sent) {
+                notify.saved();
+                return;
+            }
+            const {result} = outcome;
+            if (!result) {
+                return;
+            }
             const service = result.job.services.find((s) => s.id === params.service_id);
             const parts = [`Started ${service?.name ?? "the timer"}.`];
             if (result.stopped) {
@@ -130,11 +140,22 @@ function Services({job, onChange}: {job: JobDetail; onChange: (job: JobDetail) =
             notify.done(parts.join(" "));
         },
     });
-    const pause = useFacadeMutation("timer_pause", {onSuccess: (result) => onChange(result)});
-    const stop = useFacadeMutation("timer_stop", {onSuccess: (result) => onChange(result)});
+    const keepLater = {onError: notify.failed, onSuccess: ({sent}: {sent: boolean}) => (sent ? undefined : notify.saved())};
+    const pause = useSavedMutation("timer_pause", keepLater);
+    const stop = useSavedMutation("timer_stop", keepLater);
     const pending = [start, pause, stop].find((mutation) => mutation.isPending);
-    const busy = pending?.variables?.service_id;
-    const params = (service: Service) => ({repair_id: job.id, service_id: service.id});
+    const busy = pending?.variables?.params.service_id;
+    const action = (verb: string, service: Service) => ({
+        params: {repair_id: job.id, service_id: service.id},
+        label: `${verb} ${service.name} on ${job.label}`,
+        timer: {
+            job_name: job.name,
+            job_label: job.label,
+            service_name: service.name,
+            logged_hours: service.my_hours,
+            estimated_hours: service.estimated_hours,
+        },
+    });
     const stopButton = (service: Service) => (
         <Button
             label="Stop"
@@ -143,7 +164,7 @@ function Services({job, onChange}: {job: JobDetail; onChange: (job: JobDetail) =
             icon={<Icon icon="stop" />}
             isLoading={pending === stop && busy === service.id}
             isDisabled={busy !== undefined}
-            onClick={() => stop.mutate(params(service), {onError: notify.failed})}
+            onClick={() => stop.mutate(action("Stop", service))}
         />
     );
 
@@ -183,7 +204,7 @@ function Services({job, onChange}: {job: JobDetail; onChange: (job: JobDetail) =
                                         icon={<Icon icon={PauseIcon} />}
                                         isLoading={pending === pause && busy === service.id}
                                         isDisabled={busy !== undefined}
-                                        onClick={() => pause.mutate(params(service), {onError: notify.failed})}
+                                        onClick={() => pause.mutate(action("Pause", service))}
                                     />
                                     {stopButton(service)}
                                 </HStack>
@@ -197,7 +218,7 @@ function Services({job, onChange}: {job: JobDetail; onChange: (job: JobDetail) =
                                         icon={<Icon icon={PlayIcon} />}
                                         isLoading={pending === start && busy === service.id}
                                         isDisabled={busy !== undefined}
-                                        onClick={() => start.mutate(params(service), {onError: notify.failed})}
+                                        onClick={() => start.mutate(action("Start", service))}
                                     />
                                     {service.timer.paused ? stopButton(service) : null}
                                 </HStack>

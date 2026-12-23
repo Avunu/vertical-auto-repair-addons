@@ -10,6 +10,7 @@ import "@astryxdesign/core/astryx.css";
 import "./app.css";
 import {LinkProvider} from "@astryxdesign/core/Link";
 import {Theme} from "@astryxdesign/core/theme";
+import {useIsRestoring} from "@tanstack/react-query";
 import {PersistQueryClientProvider} from "@tanstack/react-query-persist-client";
 import {RouterProvider} from "@tanstack/react-router";
 import {StrictMode} from "react";
@@ -27,17 +28,22 @@ if (!root) {
     throw new Error("The page has no #app element");
 }
 
+/** The screens, once the device's copy of the data has been read back: they ask
+ * the cache first, and without a server it is all there is. */
+function Screens() {
+    return useIsRestoring() ? null : <RouterProvider router={router} />;
+}
+
 createRoot(root).render(
     <StrictMode>
         <Theme theme={themes[defaultThemeSlug]}>
             <PersistQueryClientProvider
                 client={queryClient}
                 persistOptions={{persister, maxAge: 7 * 24 * 3_600_000, buster: CACHE_BUSTER}}
-                onSuccess={() => void queryClient.resumePausedMutations()}
             >
                 <LinkProvider component={RouterAnchor}>
                     <ScanProvider>
-                        <RouterProvider router={router} />
+                        <Screens />
                     </ScanProvider>
                 </LinkProvider>
             </PersistQueryClientProvider>

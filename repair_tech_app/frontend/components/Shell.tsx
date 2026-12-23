@@ -4,8 +4,9 @@
  *
  * The frame around every screen: navigation, the time clock, the timer tray
  * along the bottom (the running timer and the paused ones, from anywhere),
- * and what the device should know - a banner when offline or when a new
- * version is ready, the screen kept awake while a timer runs, the app icon
+ * and what the device should know - a banner when the server can't be reached,
+ * when saved changes wait for it (SavedChanges.tsx) or when a new version is
+ * ready, the technician's own jobs read ahead so they open without it, the screen kept awake while a timer runs, the app icon
  * badged with the unread messages - and what the service worker says: a
  * push refreshes what's on screen, a tap on one opens its screen.
  */
@@ -23,25 +24,32 @@ import {useQuery, useQueryClient, useSuspenseQuery} from "@tanstack/react-query"
 import {Outlet, useLocation, useNavigate, useRouter} from "@tanstack/react-router";
 import {useEffect} from "react";
 import {MODEL, odoo} from "../data/odoo";
-import {facade, useFacadeMutation} from "../data/queries";
+import {withPendingShift} from "../data/pending";
+import {facade, outbox, readAhead, useReachable, useSavedActions, useSavedMutation} from "../data/queries";
 import {useAppBadge, useOnline, useServiceWorkerMessages, useUpdateAvailable, useWakeLock} from "../lib/device";
 import {formatHours} from "../lib/time";
 import {useNotify} from "./feedback";
 import {useHref} from "./links";
 import {useOpenScanner, useScanHandler} from "./scan";
+import {SavedChangesBanner} from "./SavedChanges";
 import {TimerTray} from "./TimerTray";
 
 /** How often the header asks about the shift: the timer itself ticks locally. */
 const SHIFT_POLL_MS = 60_000;
 /** How often it asks about unread messages, besides on every push. */
 const INBOX_POLL_MS = 30_000;
+/** How often it reads the technician's jobs ahead, for an outage. */
+const READ_AHEAD_MS = 10 * 60_000;
 
 export function Shell() {
     const {data: session} = useSuspenseQuery(facade("session", {}));
-    const {data: shift} = useQuery({...facade("shift", {}), refetchInterval: SHIFT_POLL_MS});
+    const {data: lastShift} = useQuery({...facade("shift", {}), refetchInterval: SHIFT_POLL_MS});
+    const saved = useSavedActions();
+    const shift = lastShift && withPendingShift(lastShift, saved);
     const href = useHref();
     const {pathname} = useLocation();
     const online = useOnline();
+    const reachable = useReachable();
     const update = useUpdateAvailable();
     const openScanner = useOpenScanner();
     const navigate = useNavigate();
@@ -58,6 +66,35 @@ export function Shell() {
         onPush: () => void queryClient.invalidateQueries({queryKey: [MODEL]}),
         onOpen: (path) => void router.navigate({href: `/${path}`}),
     });
+    // Send what is saved: at once, and when the network or the screen is back.
+    useEffect(() => {
+        void outbox.setUser(session.uid);
+        const flush = (): void => {
+            if (document.visibilityState === "visible") {
+                void outbox.flush();
+            }
+        };
+        window.addEventListener("online", flush);
+        document.addEventListener("visibilitychange", flush);
+        return () => {
+            window.removeEventListener("online", flush);
+            document.removeEventListener("visibilitychange", flush);
+        };
+    }, [session.uid]);
+    // Now, while the server answers: later it may not.
+    useEffect(() => {
+        if (!online || !reachable) {
+            return undefined;
+        }
+        void outbox.flush();
+        const abort = new AbortController();
+        void readAhead(abort.signal);
+        const timer = setInterval(() => void readAhead(abort.signal), READ_AHEAD_MS);
+        return () => {
+            abort.abort();
+            clearInterval(timer);
+        };
+    }, [online, reachable]);
     // Up, with a session: what the browser tests wait for.
     useEffect(() => {
         document.documentElement.dataset["appReady"] = "";
@@ -79,13 +116,10 @@ export function Shell() {
         })();
     }, {fallback: true});
 
-    const banner = !online ? (
-        <Banner
-            status="warning"
-            container="section"
-            title="Offline"
-            description="Showing what this device last saw. Changes wait until you're back online."
-        />
+    const down = !online || !reachable;
+    const unsent = saved.some((action) => action.late || action.state === "refused");
+    const banner = down || unsent ? (
+        <SavedChangesBanner />
     ) : update.available ? (
         <Banner
             status="info"
@@ -137,8 +171,16 @@ export function Shell() {
 
 function ClockButton({clockedIn, hoursToday, hasEmployee}: {clockedIn: boolean; hoursToday: number; hasEmployee: boolean}) {
     const notify = useNotify();
-    const toggle = useFacadeMutation("clock_toggle", {
-        onSuccess: (shift) => notify.done(shift.clocked_in ? "Clocked in." : `Clocked out. ${formatHours(shift.hours_today)} today.`),
+    const toggle = useSavedMutation("clock_toggle", {
+        onError: notify.failed,
+        onSuccess: (outcome) => {
+            if (!outcome.sent) {
+                notify.saved();
+            } else if (outcome.result) {
+                const {clocked_in, hours_today} = outcome.result;
+                notify.done(clocked_in ? "Clocked in." : `Clocked out. ${formatHours(hours_today)} today.`);
+            }
+        },
     });
     return (
         <Button
@@ -148,7 +190,7 @@ function ClockButton({clockedIn, hoursToday, hasEmployee}: {clockedIn: boolean; 
             tooltip={`${formatHours(hoursToday)} clocked today`}
             isDisabled={!hasEmployee}
             isLoading={toggle.isPending}
-            onClick={() => toggle.mutate({}, {onError: notify.failed})}
+            onClick={() => toggle.mutate({params: {clock_in: !clockedIn}, label: clockedIn ? "Clock out" : "Clock in"})}
         />
     );
 }

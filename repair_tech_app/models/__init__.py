@@ -1,5 +1,6 @@
 from . import repair_tech_app
 from . import repair_tech_timer
+from . import repair_tech_saved_action
 from . import tech_jobs
 from . import tech_parts
 from . import tech_inspections
@@ -11,3 +12,4 @@ from . import stock_move
 from . import repair_order
 from . import tech_messages
 from . import product_template
+from . import tech_saved

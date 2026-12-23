@@ -12,6 +12,7 @@ import {
   type Params,
   type Result,
 } from "../api/client";
+import {watched} from "./connection";
 
 /** The model every technician facade lives on. */
 export const MODEL = "repair.tech.app";
@@ -34,6 +35,6 @@ export function signIn(): void {
 }
 
 export const odoo = createClient({
-  transport: transportFor(serverVersion()),
+  transport: watched(transportFor(serverVersion())),
   onSessionExpired: signIn,
 });

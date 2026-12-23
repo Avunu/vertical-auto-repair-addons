@@ -27,26 +27,42 @@ import {Timer} from "@astryxdesign/core/Timer";
 import {VStack} from "@astryxdesign/core/VStack";
 import {ChatBubbleLeftEllipsisIcon, ChevronUpIcon, PauseIcon, PlayIcon} from "@heroicons/react/24/solid";
 import {useState} from "react";
-import type {JobDetail, TrayTimer} from "../api/api";
-import {useCacheWriter, useFacadeMutation} from "../data/queries";
+import type {TrayTimer} from "../api/api";
+import {useSavedMutation} from "../data/queries";
 import {epochMs, formatClock, formatHours} from "../lib/time";
 import {useNotify} from "./feedback";
 import {useHref} from "./links";
 
-const timerParams = (timer: TrayTimer) => ({repair_id: timer.repair_id, service_id: timer.service_id});
+const timerAction = (verb: string, timer: TrayTimer) => ({
+    params: {repair_id: timer.repair_id, service_id: timer.service_id},
+    label: `${verb} ${timer.service_name} on ${timer.job_label}`,
+    timer: {
+        job_name: timer.job_name,
+        job_label: timer.job_label,
+        service_name: timer.service_name,
+        logged_hours: timer.logged_hours,
+        estimated_hours: timer.estimated_hours,
+    },
+});
 
 /** Whether this mutation is working on this timer. */
-const pending = (mutation: {isPending: boolean; variables?: {service_id: number} | undefined}, timer: TrayTimer) =>
-    mutation.isPending && mutation.variables?.service_id === timer.service_id;
+const pending = (mutation: {isPending: boolean; variables?: {params: {service_id: number}} | undefined}, timer: TrayTimer) =>
+    mutation.isPending && mutation.variables?.params.service_id === timer.service_id;
 
-/** Pause, resume and stop, each keeping the job's screen in step. */
+/** Pause, resume and stop, with or without the server. */
 function useTimerActions() {
-    const writeCache = useCacheWriter();
     const notify = useNotify();
-    const keep = (job: JobDetail): void => writeCache("job", {repair_id: job.id}, job);
-    const resume = useFacadeMutation("timer_start", {
-        onSuccess: (result, params) => {
-            keep(result.job);
+    const resume = useSavedMutation("timer_start", {
+        onError: notify.failed,
+        onSuccess: (outcome, {params}) => {
+            if (!outcome.sent) {
+                notify.saved();
+                return;
+            }
+            const {result} = outcome;
+            if (!result) {
+                return;
+            }
             const service = result.job.services.find((s) => s.id === params.service_id);
             const parts = [`Resumed ${service?.name ?? "the timer"}.`];
             if (result.stopped) {
@@ -58,16 +74,19 @@ function useTimerActions() {
             notify.done(parts.join(" "));
         },
     });
-    const pause = useFacadeMutation("timer_pause", {onSuccess: keep});
-    const stop = useFacadeMutation("timer_stop", {onSuccess: keep});
+    const pause = useSavedMutation("timer_pause", {
+        onError: notify.failed,
+        onSuccess: ({sent}) => (sent ? undefined : notify.saved()),
+    });
+    const stop = useSavedMutation("timer_stop", {
+        onError: notify.failed,
+        onSuccess: ({sent}, {timer}) => (sent ? notify.done(`Stopped ${timer?.service_name ?? "the timer"}.`) : notify.saved()),
+    });
     return {
-        resume: (timer: TrayTimer) => resume.mutate(timerParams(timer), {onError: notify.failed}),
-        pause: (timer: TrayTimer) => pause.mutate(timerParams(timer), {onError: notify.failed}),
+        resume: (timer: TrayTimer) => resume.mutate(timerAction("Resume", timer)),
+        pause: (timer: TrayTimer) => pause.mutate(timerAction("Pause", timer)),
         stop: (timer: TrayTimer) =>
-            stop.mutate(timerParams(timer), {
-                onSuccess: () => notify.done(`Stopped ${timer.service_name}.`),
-                onError: notify.failed,
-            }),
+            stop.mutate(timerAction("Stop", timer)),
         isResuming: (timer: TrayTimer) => pending(resume, timer),
         isPausing: (timer: TrayTimer) => pending(pause, timer),
         isStopping: (timer: TrayTimer) => pending(stop, timer),
@@ -173,15 +192,18 @@ function TimerCard({
 }) {
     const href = useHref();
     const notify = useNotify();
-    const writeCache = useCacheWriter();
     const [isNoting, setIsNoting] = useState(false);
     const [note, setNote] = useState("");
-    const addNote = useFacadeMutation("add_note", {
-        onSuccess: (job) => {
-            writeCache("job", {repair_id: job.id}, job);
+    const addNote = useSavedMutation("add_note", {
+        onError: notify.failed,
+        onSuccess: ({sent}) => {
             setNote("");
             setIsNoting(false);
-            notify.done(`Sent to the office about ${timer.job_label}.`);
+            if (sent) {
+                notify.done(`Sent to the office about ${timer.job_label}.`);
+            } else {
+                notify.saved();
+            }
         },
     });
     const over = timer.estimated_hours > 0 && timer.logged_hours > timer.estimated_hours;
@@ -280,7 +302,7 @@ function TimerCard({
                                 variant="primary"
                                 isDisabled={!note.trim()}
                                 isLoading={addNote.isPending}
-                                onClick={() => addNote.mutate({repair_id: timer.repair_id, note}, {onError: notify.failed})}
+                                onClick={() => addNote.mutate({params: {repair_id: timer.repair_id, note}, label: `Message on ${timer.job_label}`})}
                             />
                         </HStack>
                     </VStack>

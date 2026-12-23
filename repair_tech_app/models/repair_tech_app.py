@@ -1,6 +1,8 @@
 # Copyright 2026 Avunu LLC (avu.nu)
 # License AGPL-3.0 or later (https://www.gnu.org/licenses/agpl.html).
 
+from datetime import timedelta
+
 from lxml import etree
 from lxml import html as lxml_html
 
@@ -19,6 +21,13 @@ EDITABLE_REPAIR_STATES = ("draft", "confirmed", "under_repair")
 
 # ir.config_parameter keys behind Settings > Inventory > Technician App.
 PARAM = "repair_tech_app.{}"
+
+# Context key: when a technician did what is being carried out, if their device
+# saved it and sent it later (tech_saved.py). Naive UTC.
+SAVED_AT = "repair_tech_saved_at"
+# How far past that moment a timer line may start and still be the one the
+# technician meant: switching quickly starts a line a second or two ahead.
+SAVED_SLACK = timedelta(minutes=1)
 
 
 class RepairTechApp(models.AbstractModel):
@@ -208,7 +217,8 @@ class RepairTechApp(models.AbstractModel):
         return JobSummary(**self._job_summary_values(repair, running))
 
     def _now(self):
-        return fields.Datetime.now()
+        """When the technician did this: now, or when their device saved it."""
+        return self.env.context.get(SAVED_AT) or fields.Datetime.now()
 
 
 def vehicle_description(vehicle):

@@ -24,7 +24,8 @@ import type {JobSummary} from "../api/api";
 import {useHref} from "../components/links";
 import {Page} from "../components/Page";
 import {useOpenScanner} from "../components/scan";
-import {facade} from "../data/queries";
+import {withPendingJobs} from "../data/pending";
+import {facade, useSavedActions} from "../data/queries";
 import {STATE_BADGE} from "../lib/jobs";
 
 const route = getRouteApi("/jobs");
@@ -41,7 +42,8 @@ export function matches(job: JobSummary, text: string): boolean {
 }
 
 export function JobsPage() {
-    const {data: jobs} = useSuspenseQuery(facade("jobs", {}));
+    const {data} = useSuspenseQuery(facade("jobs", {}));
+    const jobs = withPendingJobs(data, useSavedActions());
     const search = route.useSearch();
     const navigate = route.useNavigate();
     const openScanner = useOpenScanner();

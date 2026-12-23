@@ -8,7 +8,7 @@ Only Pydantic here, no Odoo. Datetimes are ``AwareDatetime`` both ways: the
 browser sends and receives them with their offset, never as local time.
 """
 
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal
 
 from pydantic import AwareDatetime, Field
 
@@ -478,6 +478,16 @@ class Inbox(Schema):
     unread: int
     """Unread messages across every job: the badge."""
     conversations: list[Conversation]
+
+
+class Performed(Schema):
+    """What became of an action the device sent (``perform``)."""
+
+    status: Literal["done", "repeated", "other_user"]
+    """``repeated``: it had arrived before. ``other_user``: it was someone
+    else's, so nothing was done."""
+    result: Any
+    """What the action's own facade returns, when it was done."""
 
 
 class PushKeys(Schema):
