@@ -14,9 +14,6 @@
     "website": "https://github.com/Avunu/vertical-auto-repair-addons",
     "license": "AGPL-3",
     "installable": True,
-    "external_dependencies": {
-        "python": ["typesafe_sdk"],
-    },
     "depends": [
         # purchase.order._prepare_repair_move_vals, the actual linking logic
         "repair_purchase_order_parts",
@@ -29,6 +26,8 @@
         "repair_fleet_vehicle",
         # muk_mcp.mixin / @mcp_tool
         "muk_mcp",
+        # muk_ai.decision: which repair order an order most likely belongs to
+        "muk_ai_decision",
         # with_delay()
         "queue_job",
     ],
@@ -44,6 +43,5 @@
         "views/repair_order_views.xml",
         "views/purchase_order_views.xml",
         "views/stock_picking_views.xml",
-        "views/res_config_settings_views.xml",
     ],
 }

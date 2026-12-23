@@ -1,10 +1,10 @@
 # Repair Purchase Order Match
 
 Links an imported purchase order to its repair order. When the PO number is a repair
-order number, it links them automatically; otherwise it asks
-[TypeSafe AI](https://typesafe.ai) which open repair order the purchase order most
-likely belongs to, and posts a "Confirm Match" button to both records' chatter - one
-click links them the same way the **Match Repair** button does by hand.
+order number, it links them automatically; otherwise it asks MuK AI's decision model
+which open repair order the purchase order most likely belongs to, and posts a "Confirm
+Match" button to both records' chatter - one click links them the same way the **Match
+Repair** button does by hand.
 
 ## Why
 
@@ -94,18 +94,18 @@ part numbers to exactly match what the repair order's parts list already has ent
 - After an imported purchase order is confirmed, a background job (`queue_job`)
   describes the purchase order (vendor, order date, lines) and every open,
   vehicle-linked repair order (repair date, vehicle manufacturer/model/year, customer
-  concern) to TypeSafe's [Choice primitive](https://docs.typesafe.ai/primitives/choice),
-  asking which repair order the purchase order belongs to.
-- TypeSafe's best guess, with its confidence, is posted as Odoo's suggestion ("Odoo
-  suggests ...") with a **Confirm Match** button on _both_ the purchase order and the
-  repair order, as an outstanding notice (see _Notices_).
+  concern) to MuK AI's decision model (`muk_ai_decision`), asking which repair order the
+  purchase order belongs to, or none of them.
+- The decision model's best guess, with its confidence, is posted as Odoo's suggestion
+  ("Odoo suggests ...") with a **Confirm Match** button on _both_ the purchase order and
+  the repair order, as an outstanding notice (see _Notices_).
 - Clicking Confirm Match (a signed, one-time-pair link - it only works for that specific
   purchase order/repair order combination) adds every product line on the purchase order
   to the repair order's parts list, exactly like the Match buttons (it needs the same
   access rights: see _Access_).
-- **TypeSafe's guess is never linked automatically.** It always waits for a human to
-  click Confirm - there is no confidence threshold above which this module acts on its
-  own. Only an exact repair order number in the PO number does.
+- **The decision model's guess is never linked automatically.** It always waits for a
+  human to click Confirm - there is no confidence threshold above which this module acts
+  on its own. Only an exact repair order number in the PO number does.
 - The matching and linking steps are each also exposed as `muk_mcp` tools
   (`find_repair_order_matches`, `link_purchase_order_to_repair`), so the same capability
   is usable directly from the MuK AI chat, not just from the automated import flow.
@@ -133,8 +133,8 @@ nothing is posted with `message_post(partner_ids=...)` any more, which emailed f
 | Notice                                                                | Kind                               | Inbox of the notify group | Email                                                           |
 | --------------------------------------------------------------------- | ---------------------------------- | ------------------------- | --------------------------------------------------------------- |
 | Confirmed automatically (`purchase_llamaindex_import`)                | outstanding                        | yes, until matched        | one, to the shop mailbox that forwarded the vendor's email only |
-| TypeSafe's suggestion, with **Confirm Match**                         | outstanding                        | yes, until matched        | the same                                                        |
-| TypeSafe could not suggest a repair order                             | outstanding                        | yes, until matched        | the same                                                        |
+| The decision model's suggestion, with **Confirm Match**               | outstanding                        | yes, until matched        | the same                                                        |
+| The decision model could not suggest a repair order                   | outstanding                        | yes, until matched        | the same                                                        |
 | The PO number names a repair order that is closed                     | outstanding                        | yes, until matched        | the same                                                        |
 | "Linked to repair order ..." (a user matched it)                      | plain internal note, informational | no                        | no                                                              |
 | "... so it was linked automatically" (PO number; nobody confirmed it) | informational                      | yes (stays unread)        | no                                                              |
@@ -237,30 +237,33 @@ buttons are hidden and the methods refuse with an `AccessError`.
   page, a stale suggestion (closed repair order, ...) a 400 page with the reason; never
   a traceback.
 - **MCP tools**: `find_repair_order_matches` needs to read the purchase order and repair
-  orders (only repair orders the user can read are offered to TypeSafe);
+  orders (only repair orders the user can read are offered to the decision model);
   `link_purchase_order_to_repair` needs the same rights and checks as the buttons.
 - **Notices** are posted through `_edi_post_notice()`, which uses sudo for exactly that
   (a gateway user cannot post on purchase orders or create notifications): fixed content
   and recipients, nothing exposed to the caller. A user's own link note is posted with
   the user's own rights, as before.
-- **Automatic matching** (PO number is a repair order number, TypeSafe suggestion): the
-  queue job runs as whoever triggered the import - the mail alias' user or the mail
-  gateway's, usually with no right on repair orders - so it runs with sudo
+- **Automatic matching** (PO number is a repair order number, AI suggestion): the queue
+  job runs as whoever triggered the import - the mail alias' user or the mail gateway's,
+  usually with no right on repair orders - so it runs with sudo
   (`_repair_auto_match_job`, `_link_to_repair_order(automatic=True)`). What it does is
   fixed by the module, not chosen by a user, and it widens no manual right: a manual
   link by the same user is still refused.
 
 ## Configuration
 
-Settings > Purchase > **TypeSafe API Key**. Matching silently does nothing (no
-suggestion posted, nothing logged as an error) until this is set - so this feature is
-opt-in per install.
+**MuK AI > Configuration > Providers**: a provider with a **Default Decision Model**,
+such as _TypeSafe_ with its API key, or a Cloudflare provider with Clef
+(`muk_ai_decision_cloudflare`). They are asked in list order, the next one when one
+fails, and every decision is logged under **MuK AI > Reports > Decision Logs**. Without
+one, no suggestion is made. The TypeSafe API key this module used to have in Settings >
+Purchase is moved to the TypeSafe provider on update.
 
 ## What it does not do
 
 - It doesn't consider repair orders with no vehicle on file, since there'd be no useful
   criteria to describe them by - vehicleless repairs still need to be linked by hand
   with the Match buttons.
-- It doesn't retry or fall back to a deterministic match when TypeSafe is unreachable or
-  returns nothing - it simply skips posting a suggestion for that purchase order, same
-  as if no API key were configured.
+- It doesn't retry or fall back to a deterministic match when no decision model
+  answers - it simply skips posting a suggestion for that purchase order, same as if
+  none were configured.

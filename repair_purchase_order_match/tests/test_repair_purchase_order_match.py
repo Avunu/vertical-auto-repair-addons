@@ -1,19 +1,12 @@
 # Copyright 2026 Avunu LLC (avu.nu)
 # License AGPL-3.0 or later (https://www.gnu.org/licenses/agpl.html).
-from unittest.mock import MagicMock, patch
+from unittest.mock import patch
 
 from odoo.exceptions import UserError
 from odoo.tests import TransactionCase, tagged
 from odoo.tools import mute_logger
 
 from odoo.addons.repair_purchase_order_match.models import purchase_order as po_module
-
-
-def _make_choice_answer(choice, confidence=0.9):
-    answer = MagicMock()
-    answer.choice = choice
-    answer.confidence = confidence
-    return answer
 
 
 @tagged("post_install", "-at_install")
@@ -33,9 +26,6 @@ class TestRepairPurchaseOrderMatch(TransactionCase):
         cls.brand = cls.env["fleet.vehicle.model.brand"].create({"name": "Toyota"})
         cls.vehicle_model = cls.env["fleet.vehicle.model"].create(
             {"name": "Corolla Matrix", "brand_id": cls.brand.id}
-        )
-        cls.env["ir.config_parameter"].sudo().set_param(
-            "repair_purchase_order_match.typesafe_api_key", "test-key"
         )
 
     def _make_vehicle(self, model_year="2005"):
@@ -92,53 +82,66 @@ class TestRepairPurchaseOrderMatch(TransactionCase):
             .ids
         )
 
-    def _patch_typesafe(self, choice=None, confidence=0.9):
-        client = MagicMock()
-        client.__enter__.return_value = client
-        client.__exit__.return_value = False
-        response = MagicMock()
-        response.choices = (
-            {"matching_ro": _make_choice_answer(choice, confidence)} if choice else {}
+    def _patch_decision(self, choice=None, confidence=0.9):
+        answers = (
+            {
+                "matching_ro": {
+                    "type": "choice",
+                    "choice": choice,
+                    "confidence": confidence,
+                }
+            }
+            if choice
+            else {}
         )
-        client.system_one.return_value = response
-        return patch.object(po_module, "TypeSafeClient", return_value=client), client
+        return patch.object(
+            type(self.env["muk_ai.decision"]),
+            "_decide",
+            return_value={"model": "test", "answers": answers, "log_id": 0},
+        )
 
     # ----------------------------------------------------------
-    # _repair_match_via_typesafe
+    # _repair_match_via_decision
     # ----------------------------------------------------------
 
-    def test_no_match_without_api_key(self):
-        self.env["ir.config_parameter"].sudo().set_param(
-            "repair_purchase_order_match.typesafe_api_key", ""
-        )
+    def test_no_match_without_a_decision_model(self):
+        self.env["muk_ai.provider"].search([]).active = False
+        self._make_repair()
         po = self._make_po()
-        self.assertIsNone(po._repair_match_via_typesafe())
+        with mute_logger(po_module.__name__):
+            self.assertIsNone(po._repair_match_via_decision())
+
+    def test_no_match_when_none_fits_or_the_answer_was_not_offered(self):
+        repair = self._make_repair()
+        po = self._make_po()
+        for choice in ("none", str(repair.id + 1000), "nonsense"):
+            with self._patch_decision(choice=choice):
+                self.assertIsNone(po._repair_match_via_decision())
 
     def test_no_match_without_candidate_repairs(self):
         po = self._make_po()
-        self.assertIsNone(po._repair_match_via_typesafe())
+        self.assertIsNone(po._repair_match_via_decision())
 
     def test_match_returns_repair_and_confidence(self):
         repair = self._make_repair()
         po = self._make_po()
 
-        patcher, client = self._patch_typesafe(choice=str(repair.id), confidence=0.97)
-        with patcher:
-            match = po._repair_match_via_typesafe()
+        with self._patch_decision(choice=str(repair.id), confidence=0.97) as decide:
+            match = po._repair_match_via_decision()
 
         self.assertEqual(match, (repair, 0.97))
         # The candidate repair order's vehicle/customer-concern context
         # was sent as criteria, keyed by its id.
-        _state, kwargs = client.system_one.call_args
-        criteria = kwargs["questions"]["matching_ro"].criteria
-        self.assertIn(str(repair.id), criteria)
-        self.assertEqual(criteria[str(repair.id)]["Manufacturer"], "Toyota")
-        self.assertEqual(criteria[str(repair.id)]["Model"], "Corolla Matrix")
+        _state, questions = decide.call_args.args
+        criteria = questions["matching_ro"]["criteria"]
+        self.assertEqual(set(criteria), {str(repair.id), "none"})
+        self.assertIn("Manufacturer: Toyota", criteria[str(repair.id)])
+        self.assertIn("Model: Corolla Matrix", criteria[str(repair.id)])
 
     def test_match_state_describes_the_purchase_order(self):
         po = self._make_po([(self.part_a, 3.0)])
-        self.assertEqual(po._typesafe_match_state()["vendor"], "NAPA Vendor")
-        self.assertEqual(po._typesafe_match_state()["lines"][0]["Quantity"], 3.0)
+        self.assertEqual(po._repair_match_decision_state()["vendor"], "NAPA Vendor")
+        self.assertEqual(po._repair_match_decision_state()["lines"][0]["Quantity"], 3.0)
 
     def test_repairs_without_a_vehicle_are_not_candidates(self):
         self.env["repair.order"].create(
@@ -151,25 +154,25 @@ class TestRepairPurchaseOrderMatch(TransactionCase):
         po = self._make_po()
         self.assertFalse(po._repair_match_candidate_repairs())
 
-    def test_no_match_when_typesafe_returns_no_answer(self):
+    def test_no_match_without_an_answer(self):
         self._make_repair()
         po = self._make_po()
-        patcher, _client = self._patch_typesafe(choice=None)
+        patcher = self._patch_decision(choice=None)
         with patcher:
-            self.assertIsNone(po._repair_match_via_typesafe())
+            self.assertIsNone(po._repair_match_via_decision())
 
-    def test_no_match_when_typesafe_errors(self):
+    def test_no_match_when_the_decision_fails(self):
         self._make_repair()
         po = self._make_po()
-        client = MagicMock()
-        client.__enter__.return_value = client
-        client.__exit__.return_value = False
-        client.system_one.side_effect = po_module.TypeSafeError("boom")
         with (
-            patch.object(po_module, "TypeSafeClient", return_value=client),
+            patch.object(
+                type(self.env["muk_ai.decision"]),
+                "_decide",
+                side_effect=UserError("boom"),
+            ),
             mute_logger(po_module.__name__),
         ):
-            self.assertIsNone(po._repair_match_via_typesafe())
+            self.assertIsNone(po._repair_match_via_decision())
 
     # ----------------------------------------------------------
     # Suggestion + confirm token
@@ -179,7 +182,7 @@ class TestRepairPurchaseOrderMatch(TransactionCase):
         repair = self._make_repair()
         po = self._make_po()
 
-        patcher, _client = self._patch_typesafe(choice=str(repair.id), confidence=0.85)
+        patcher = self._patch_decision(choice=str(repair.id), confidence=0.85)
         with patcher:
             po._repair_auto_link_or_suggest()
 
@@ -239,7 +242,7 @@ class TestRepairPurchaseOrderMatch(TransactionCase):
         po = self._make_po()
         document = self._imported_by(po)
 
-        patcher, _client = self._patch_typesafe(choice=str(repair.id), confidence=0.85)
+        patcher = self._patch_decision(choice=str(repair.id), confidence=0.85)
         with patcher:
             po._repair_auto_link_or_suggest()
 
@@ -259,7 +262,7 @@ class TestRepairPurchaseOrderMatch(TransactionCase):
         repair = self._make_repair()
         po = self._make_po()
 
-        patcher, _client = self._patch_typesafe(choice=str(repair.id), confidence=0.85)
+        patcher = self._patch_decision(choice=str(repair.id), confidence=0.85)
         with patcher:
             po._repair_auto_link_or_suggest()
 
@@ -400,12 +403,12 @@ class TestRepairPurchaseOrderMatch(TransactionCase):
         po = self._make_po()
         po.origin = repair.name
 
-        # TypeSafe is never consulted when the PO number settles it.
-        patcher, client = self._patch_typesafe(choice=str(other.id))
-        with patcher:
+        # The decision model is never asked when the PO number settles it.
+        patcher = self._patch_decision(choice=str(other.id))
+        with patcher as decide:
             po._repair_auto_link_or_suggest()
 
-        client.system_one.assert_not_called()
+        decide.assert_not_called()
         self.assertEqual(
             self._parts_on(repair).created_purchase_line_ids, po.order_line
         )
@@ -455,13 +458,13 @@ class TestRepairPurchaseOrderMatch(TransactionCase):
 
         self.assertFalse(po._repair_match_by_reference())
 
-    def test_po_number_that_is_not_a_repair_order_falls_back_to_typesafe(self):
+    def test_po_number_that_is_not_a_repair_order_falls_back_to_a_suggestion(self):
         repair = self._make_repair()
         po = self._make_po()
         po.origin = "ORD-00000TESTA"
 
         self.assertFalse(po._repair_match_by_reference())
-        patcher, _client = self._patch_typesafe(choice=str(repair.id))
+        patcher = self._patch_decision(choice=str(repair.id))
         with patcher:
             po._repair_auto_link_or_suggest()
 
@@ -522,7 +525,7 @@ class TestRepairPurchaseOrderMatch(TransactionCase):
         repair = self._make_repair()
         po = self._make_po()
 
-        patcher, _client = self._patch_typesafe(choice=str(repair.id), confidence=0.9)
+        patcher = self._patch_decision(choice=str(repair.id), confidence=0.9)
         with patcher:
             result = self.env["muk_mcp.mixin"]._mcp_find_repair_order_matches(
                 purchase_order_id=po.id
