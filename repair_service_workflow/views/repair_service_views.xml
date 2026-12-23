@@ -39,6 +39,18 @@
                 >{'default_purchase_ok': False, 'default_type': 'service', 'default_service_policy': 'ordered_prepaid', 'default_uom_id': %(uom.product_uom_hour)d, 'default_uom_po_id': %(uom.product_uom_hour)d}</attribute>
             </xpath>
             <xpath
+                expr="//field[@name='repair_service_ids']//field[@name='display_name']"
+                position="attributes"
+            >
+                <!-- With a button that opens it in a dialog, with room to write. -->
+                <attribute name="widget">service_description</attribute>
+                <!-- Upstream's "repair_id.state" is never true here: repair_id is only
+                     an id in the browser. -->
+                <attribute
+                    name="readonly"
+                >parent.state in ('cancel', 'done')</attribute>
+            </xpath>
+            <xpath
                 expr="//field[@name='repair_service_ids']//field[@name='product_uom']"
                 position="after"
             >

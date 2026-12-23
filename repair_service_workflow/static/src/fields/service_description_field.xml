@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!-- Copyright 2026 Avunu LLC (avu.nu)
+     License AGPL-3.0 or later (https://www.gnu.org/licenses/agpl.html). -->
+<templates xml:space="preserve">
+    <t t-name="repair_service_workflow.ServiceDescriptionField">
+        <div class="d-flex align-items-start gap-1">
+            <div class="flex-grow-1 text-break" style="white-space: pre-line;">
+                <t t-call="web.TextField" />
+            </div>
+            <button
+                type="button"
+                class="btn btn-link o_service_description_open flex-shrink-0 p-0 px-1 lh-1 d-print-none"
+                t-att-title="buttonLabel"
+                t-att-aria-label="buttonLabel"
+                t-on-click.stop="openDialog"
+            >
+                <i class="fa fa-expand" />
+            </button>
+        </div>
+    </t>
+
+    <t t-name="repair_service_workflow.ServiceDescriptionDialog">
+        <Dialog title="props.title" size="'lg'">
+            <textarea
+                t-ref="autofocus"
+                class="o_input o_service_description_text form-control p-3"
+                aria-label="Description"
+                rows="16"
+                spellcheck="true"
+                t-att-readonly="props.readonly"
+                t-model="state.value"
+                t-on-keydown="onKeydown"
+            />
+            <t t-set-slot="footer">
+                <t t-if="props.readonly">
+                    <button
+                        class="btn btn-primary"
+                        t-on-click="props.close"
+                    >Close</button>
+                </t>
+                <t t-else="">
+                    <button
+                        class="btn btn-primary o_service_description_save"
+                        t-att-disabled="!canSave"
+                        t-on-click="onSave"
+                    >Done</button>
+                    <button
+                        class="btn btn-secondary"
+                        t-on-click="props.close"
+                    >Discard</button>
+                </t>
+            </t>
+        </Dialog>
+    </t>
+</templates>

@@ -28,7 +28,11 @@
     ],
     "assets": {
         "web.assets_backend": [
+            "repair_service_workflow/static/src/fields/*",
             "repair_service_workflow/static/src/views/repair_order_form_controller_patch.js",
+        ],
+        "web.assets_tests": [
+            "repair_service_workflow/static/tests/tours/*.js",
         ],
     },
     "installable": True,
