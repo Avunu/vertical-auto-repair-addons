@@ -23,7 +23,14 @@ from ..schemas import (
     TimerStarted,
     TrayTimer,
 )
-from .repair_tech_app import _job_label, _ref, _service_name, plaintext
+from .repair_tech_app import (
+    SAVED_AT,
+    SAVED_SLACK,
+    _job_label,
+    _ref,
+    _service_name,
+    plaintext,
+)
 
 _logger = logging.getLogger(__name__)
 
@@ -62,10 +69,14 @@ class RepairTechApp(models.AbstractModel):
         return self._shift()
 
     @facade
-    def clock_toggle(self) -> Shift:
+    def clock_toggle(self, clock_in: bool | None = None) -> Shift:
         """Clock in, or out. Clocking out stops a running job timer
-        (models/hr_employee.py)."""
+        (models/hr_employee.py). ``clock_in`` says which one is meant: if the
+        technician already is, nothing changes."""
         employee = self._employee()
+        clocked_in = employee.sudo().attendance_state == "checked_in"
+        if clock_in is not None and clock_in == clocked_in:
+            return self._shift()
         employee._attendance_action_change()
         return self._shift()
 
@@ -238,6 +249,7 @@ class RepairTechApp(models.AbstractModel):
         # above zero (zero is what marks a timer as running).
         start = self._next_start(employee)
         running = self._running_lines()
+        self._check_not_overtaken(running)
         stopped = self._running_timer(running)
         if running:
             start = max([start, *running.mapped("date_time")]) + timedelta(seconds=1)
@@ -380,6 +392,19 @@ class RepairTechApp(models.AbstractModel):
             ).mapped("unit_amount")
         )
 
+    def _check_not_overtaken(self, running):
+        """A start saved on one device doesn't stop a timer the technician
+        started since on another."""
+        if not self.env.context.get(SAVED_AT):
+            return
+        if running.filtered(lambda line: line.date_time > self._now() + SAVED_SLACK):
+            raise UserError(
+                _(
+                    "Another timer was started after this one was saved. Add "
+                    "this time in Timesheets."
+                )
+            )
+
     def _next_start(self, employee):
         """When a new timer starts: now, on a whole second (Odoo stores no
         microseconds), but never before the technician's last stretch ended.
@@ -391,14 +416,17 @@ class RepairTechApp(models.AbstractModel):
         whole second, and a clock-out stops a timer with microseconds.
         """
         start = self._now()
-        recent = self.env["account.analytic.line"].search(
-            [
-                ("employee_id", "=", employee.id),
-                ("repair_order_id", "!=", False),
-                ("date_time", ">", start - timedelta(days=1)),
-                ("unit_amount", ">", 0),
-            ]
-        )
+        domain = [
+            ("employee_id", "=", employee.id),
+            ("repair_order_id", "!=", False),
+            ("date_time", ">", start - timedelta(days=1)),
+            ("unit_amount", ">", 0),
+        ]
+        if self.env.context.get(SAVED_AT):
+            # Not behind work logged since: that would move a saved start by
+            # hours. If the two overlap, the rule refuses it and says so.
+            domain.append(("date_time", "<=", start + SAVED_SLACK))
+        recent = self.env["account.analytic.line"].search(domain)
         for line in recent:
             end = line.date_time_end
             if not end:
@@ -413,6 +441,9 @@ class RepairTechApp(models.AbstractModel):
         started: a quick switch can start a line a second ahead of the clock,
         and a zero duration would read as still running."""
         at = at or self._now()
+        if self.env.context.get(SAVED_AT):
+            # A stop saved earlier isn't about a timer started since.
+            lines = lines.filtered(lambda line: line.date_time <= at + SAVED_SLACK)
         for line in lines:
             line.with_context(
                 stop_dt=max(at, line.date_time + timedelta(seconds=1))

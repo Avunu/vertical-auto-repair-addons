@@ -29,9 +29,10 @@ from odoo.tools.misc import file_path
 # content-hashed names, so they are fetched once at install and served from
 # the cache forever; the page itself goes to the network first and falls back
 # to the copy from its last good load, so an installed app opens in a
-# basement bay and shows what it last knew. Everything else - the facade
-# calls above all - goes to the network untouched: what an app does offline
-# with its data is the app's business, not the worker's.
+# basement bay, or while the server is down, and shows what it last knew.
+# Everything else - the facade calls above all - goes to the network untouched:
+# what an app does offline with its data is the app's business, not the
+# worker's.
 #
 # BUILD changes with every build, so a new build is a new worker: the browser
 # installs it beside the old one, and the page tells it to take over (the
@@ -128,6 +129,11 @@ async function page(request) {
     const cache = await caches.open(PAGES);
     try {
         const response = await fetch(request);
+        // A proxy saying Odoo is down (restarting, upgrading) is no network
+        // as far as the app goes.
+        if (response.status >= 502) {
+            return (await cache.match(SCOPE)) || response;
+        }
         // Not a page that was redirected to /web/login: that is no shell.
         const own = new URL(response.url).pathname.startsWith(SCOPE);
         if (response.ok && own && !response.redirected) {

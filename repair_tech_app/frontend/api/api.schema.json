@@ -431,7 +431,7 @@
       "type": "object"
     },
     "ClockToggleMethod": {
-      "description": "Clock in, or out. Clocking out stops a running job timer\n(models/hr_employee.py).",
+      "description": "Clock in, or out. Clocking out stops a running job timer\n(models/hr_employee.py). ``clock_in`` says which one is meant: if the\ntechnician already is, nothing changes.",
       "properties": {
         "params": {
           "$ref": "#/$defs/ClockToggleParams"
@@ -449,7 +449,20 @@
     },
     "ClockToggleParams": {
       "additionalProperties": false,
-      "properties": {},
+      "properties": {
+        "clock_in": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Clock In"
+        }
+      },
       "title": "ClockToggleParams",
       "type": "object"
     },
@@ -2179,6 +2192,96 @@
       "title": "PartsParams",
       "type": "object"
     },
+    "PerformMethod": {
+      "description": "Do what the technician did on the device ``seconds_ago``, as of\nthen, once: the same ``key`` again does nothing.\n\nAn age rather than a time, so a tablet whose clock is wrong still\nlogs the right hours. ``uid`` is who did it: on a shared tablet\nsomeone else may be signed in by the time it is sent, and it isn't\ntheirs to send.",
+      "properties": {
+        "params": {
+          "$ref": "#/$defs/PerformParams"
+        },
+        "result": {
+          "$ref": "#/$defs/Performed"
+        }
+      },
+      "required": [
+        "params",
+        "result"
+      ],
+      "title": "PerformMethod",
+      "type": "object"
+    },
+    "PerformParams": {
+      "additionalProperties": false,
+      "properties": {
+        "key": {
+          "maxLength": 64,
+          "minLength": 16,
+          "title": "Key",
+          "type": "string"
+        },
+        "method": {
+          "enum": [
+            "add_note",
+            "add_photo",
+            "clock_toggle",
+            "post_message",
+            "timer_pause",
+            "timer_start",
+            "timer_stop"
+          ],
+          "title": "Method",
+          "type": "string"
+        },
+        "params": {
+          "additionalProperties": true,
+          "title": "Params",
+          "type": "object"
+        },
+        "seconds_ago": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Seconds Ago",
+          "type": "integer"
+        },
+        "uid": {
+          "title": "Uid",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "key",
+        "uid",
+        "method",
+        "params"
+      ],
+      "title": "PerformParams",
+      "type": "object"
+    },
+    "Performed": {
+      "additionalProperties": false,
+      "description": "What became of an action the device sent (``perform``).",
+      "properties": {
+        "result": {
+          "description": "What the action's own facade returns, when it was done.",
+          "title": "Result"
+        },
+        "status": {
+          "description": "``repeated``: it had arrived before. ``other_user``: it was someone\nelse's, so nothing was done.",
+          "enum": [
+            "done",
+            "repeated",
+            "other_user"
+          ],
+          "title": "Status",
+          "type": "string"
+        }
+      },
+      "required": [
+        "status",
+        "result"
+      ],
+      "title": "Performed",
+      "type": "object"
+    },
     "Photo": {
       "additionalProperties": false,
       "properties": {
@@ -2534,6 +2637,9 @@
         "parts": {
           "$ref": "#/$defs/PartsMethod"
         },
+        "perform": {
+          "$ref": "#/$defs/PerformMethod"
+        },
         "post_message": {
           "$ref": "#/$defs/PostMessageMethod"
         },
@@ -2633,6 +2739,7 @@
         "messages",
         "new_part",
         "parts",
+        "perform",
         "post_message",
         "push_key",
         "register_push",

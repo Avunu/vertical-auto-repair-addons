@@ -30,7 +30,8 @@ import {useNotify} from "../components/feedback";
 import {useHref} from "../components/links";
 import {Page} from "../components/Page";
 import {PhotoButton} from "../components/PhotoButton";
-import {facade, useCacheWriter, useFacadeMutation} from "../data/queries";
+import {pendingPhotos} from "../data/pending";
+import {facade, useCacheWriter, useFacadeMutation, useSavedActions, useSavedMutation} from "../data/queries";
 import {isSeverity, SEVERITY, SEVERITY_ORDER, type Severity} from "../lib/severity";
 
 const route = getRouteApi("/inspections/$inspectionId/items/$lineId");
@@ -67,7 +68,12 @@ function LineForm({inspectionId, detail}: {inspectionId: number; detail: Inspect
         },
     });
     const measure = useFacadeMutation("set_measurement", {onSuccess: keep});
-    const addPhoto = useFacadeMutation("add_photo", {onSuccess: keep});
+    const addPhoto = useSavedMutation("add_photo", {
+        onError: notify.failed,
+        onSuccess: ({sent}) => (sent ? undefined : notify.saved()),
+    });
+    const waiting = pendingPhotos(detail, useSavedActions());
+    const photos = [...detail.photos, ...waiting];
     const removePhoto = useFacadeMutation("remove_photo", {onSuccess: keep});
 
     const save = (): void => {
@@ -86,7 +92,7 @@ function LineForm({inspectionId, detail}: {inspectionId: number; detail: Inspect
         );
     };
 
-    const needsPhoto = severity !== null && SEVERITY[severity].problem && detail.photos.length === 0;
+    const needsPhoto = severity !== null && SEVERITY[severity].problem && photos.length === 0;
 
     return (
         <Page
@@ -168,19 +174,20 @@ function LineForm({inspectionId, detail}: {inspectionId: number; detail: Inspect
                             <Heading level={2}>Photos</Heading>
                             <PhotoButton
                                 isDisabled={!editable}
-                                onPhoto={(image, filename) => addPhoto.mutateAsync({line_id: line.id, image, filename}).catch(notify.failed)}
+                                onPhoto={(image, filename) => addPhoto.mutateAsync({params: {line_id: line.id, image, filename}, label: `Photo of ${line.name}`}).catch(() => undefined)}
                             />
                         </HStack>
-                        {detail.photos.length ? (
+                        {photos.length ? (
                             <HStack gap={2} wrap="wrap">
-                                {detail.photos.map((photo, index) => (
+                                {photos.map((photo, index) => (
                                     <Thumbnail
                                         key={photo.id}
                                         src={photo.url}
                                         alt={photo.name}
                                         label={photo.name}
                                         onClick={() => setViewing(index)}
-                                        {...(editable ? {onRemove: () => removePhoto.mutate({photo_id: photo.id}, {onError: notify.failed})} : {})}
+                                        isLoading={photo.id < 0}
+                                        {...(editable && photo.id > 0 ? {onRemove: () => removePhoto.mutate({photo_id: photo.id}, {onError: notify.failed})} : {})}
                                     />
                                 ))}
                             </HStack>
@@ -193,7 +200,7 @@ function LineForm({inspectionId, detail}: {inspectionId: number; detail: Inspect
             <Lightbox
                 isOpen={viewing !== null}
                 onOpenChange={(open) => !open && setViewing(null)}
-                media={detail.photos.map((photo) => ({src: photo.full_url, alt: photo.name}))}
+                media={photos.map((photo) => ({src: photo.full_url, alt: photo.name}))}
                 index={viewing ?? 0}
                 onIndexChange={setViewing}
                 hasZoom

@@ -49,7 +49,8 @@ export type ErrorKind =
   | "missing"
   /** Signed out, or the session expired. */
   | "session"
-  /** No answer: offline, timed out, or aborted. */
+  /** No answer from Odoo: offline, timed out, aborted, or a proxy answering in
+   * its place that it is down. */
   | "network"
   /** Anything else: a bug, on one side or the other. */
   | "server";
@@ -135,7 +136,12 @@ export class JsonRpcTransport implements Transport {
         response.status
       );
     }
-    const payload = (await response.json()) as JsonRpcResponse;
+    const payload = (await response.json().catch((cause: unknown) => {
+      // Not JSON, so not Odoo: a proxy's maintenance page.
+      throw new RpcError("Not an answer from Odoo", "network", null, response.status, {
+        cause,
+      });
+    })) as JsonRpcResponse;
     if (payload.error) {
       const {name = "", message = payload.error.message} = payload.error.data ?? {};
       throw RpcError.fromException(name, message, response.status);
@@ -237,6 +243,11 @@ async function post(
 function httpKind(status: number): ErrorKind {
   if (status === 401 || status === 403) {
     return "session";
+  }
+  // Bad Gateway, Service Unavailable, Gateway Timeout, and a CDN's own 52x: what
+  // stands in front of Odoo says it is down (restarting, upgrading).
+  if (status >= 502) {
+    return "network";
   }
   return status === 404 ? "missing" : "server";
 }

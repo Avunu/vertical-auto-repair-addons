@@ -102,10 +102,28 @@ Open `/repair-tech/app/` in Safari and sign in, then Share, Add to Home Screen. 
 full screen, keeps the screen on while a timer runs, and badges its icon. A long press
 on the icon offers My Jobs, Scan and Timesheets.
 
-It needs HTTPS, as the camera and the service worker do. Once opened, it opens without a
-network and shows what it last saw, with a banner saying so; changes need the network,
-and are refused rather than queued (a timer started when the connection returns would
-start at the wrong time). A new version waits until the technician taps Update.
+It needs HTTPS, as the camera and the service worker do. A new version waits until the
+technician taps Update.
+
+### Without a network, or while Odoo is down
+
+The app opens and shows what it last saw, with a banner saying so. It reads up to 20 of
+the technician's jobs and their messages ahead, so those open even if nobody has opened
+them on that device.
+
+Messages with their photos, inspection photos, timers and clocking in and out keep
+working. Each is stored on the device with the time it happened, shows at once (a timer
+runs from the moment it was started), and is sent in order when Odoo answers again, by
+itself while the app is open, or the next time it is opened. Odoo logs it as of when it
+was done, and only once, even if the first answer was lost.
+
+What Odoo refuses by then (the job was closed, the time overlaps an entry made since)
+stays on the device with the reason, to try again or discard. After 7 days it is too
+late to send: the office enters it. On a shared tablet, what one technician saved waits
+until they sign in again.
+
+Everything else needs Odoo and says so: starting and finishing a repair, parts, grading
+inspections, and timesheet corrections.
 
 Scanning reads 1D codes, QR, Data Matrix and PDF417 through the camera: the browser's
 own `BarcodeDetector` where it has one, else ZXing compiled to WebAssembly (iPad
@@ -143,8 +161,11 @@ the app.
 The frontend is React 19 with the React Compiler, TypeScript 7, Astryx, TanStack Router
 and TanStack Query, built by Vite 8 into `static/dist/`. The build is Rust throughout:
 Rolldown and Oxc, the React Compiler as `oxc-transform-react`, StyleX as `@stylexswc`.
-The query cache persists to IndexedDB for the offline start. `AGENTS.md` here is
-Astryx's guidance for working on the UI.
+The query cache persists to IndexedDB for the offline start. What a technician does goes
+through the outbox (`frontend/data/outbox.ts`), also in IndexedDB, to the `perform`
+facade, which runs the action's own facade as of when it happened; the screens put it on
+top of the last answers (`frontend/data/pending.ts`). `AGENTS.md` here is Astryx's
+guidance for working on the UI.
 
 ```sh
 cd repair_tech_app
