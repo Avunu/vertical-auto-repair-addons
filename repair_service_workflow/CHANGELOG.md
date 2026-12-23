@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.3.0](https://github.com/Avunu/vertical-auto-repair-addons/compare/repair_service_workflow-18.0.1.2.0...repair_service_workflow-18.0.1.3.0) (2026-12-23)
+
+
+### Features
+
+* **repair_service_workflow:** make the invoice directly from the repair order ([#82](https://github.com/Avunu/vertical-auto-repair-addons/issues/82)) ([55810a8](https://github.com/Avunu/vertical-auto-repair-addons/commit/55810a88390f584b8d96da2804c966ef396b6d3c))
+* **repair_service_workflow:** write service descriptions in a large pop-up editor ([#79](https://github.com/Avunu/vertical-auto-repair-addons/issues/79)) ([6e3e5c3](https://github.com/Avunu/vertical-auto-repair-addons/commit/6e3e5c38b8f14ce6d90609e32381feeb955b38eb))
+
 ## [1.2.0](https://github.com/Avunu/vertical-auto-repair-addons/compare/repair_service_workflow-18.0.1.1.0...repair_service_workflow-18.0.1.2.0) (2026-12-23)
 
 

@@ -1,5 +1,12 @@
 # Changelog
 
+## [4.1.1](https://github.com/Avunu/vertical-auto-repair-addons/compare/repair_purchase_order_match-18.0.4.1.0...repair_purchase_order_match-18.0.4.1.1) (2026-12-23)
+
+
+### Bug Fixes
+
+* **repair_purchase_order_match:** remove the old settings view before upgrading ([#77](https://github.com/Avunu/vertical-auto-repair-addons/issues/77)) ([0dbe31c](https://github.com/Avunu/vertical-auto-repair-addons/commit/0dbe31c0f8439690bc233c9a95278cf6f04b781a))
+
 ## [4.1.0](https://github.com/Avunu/vertical-auto-repair-addons/compare/repair_purchase_order_match-18.0.4.0.0...repair_purchase_order_match-18.0.4.1.0) (2026-12-23)
 
 
