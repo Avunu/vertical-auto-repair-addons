@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.3.0](https://github.com/Avunu/vertical-auto-repair-addons/compare/repair_tech_app-18.0.1.2.0...repair_tech_app-18.0.1.3.0) (2026-12-23)
+
+
+### Features
+
+* **repair_tech_app:** keep messages, photos and timers working while the server is down ([#80](https://github.com/Avunu/vertical-auto-repair-addons/issues/80)) ([cfce85f](https://github.com/Avunu/vertical-auto-repair-addons/commit/cfce85fc7b3eb2d123783aee054a2e3991819fea))
+* **repair_tech_app:** list recently finished jobs, to add notes to ([#81](https://github.com/Avunu/vertical-auto-repair-addons/issues/81)) ([0b2f10e](https://github.com/Avunu/vertical-auto-repair-addons/commit/0b2f10e03e7ce0853cdafb93616260b61d4bbed4))
+
 ## [1.2.0](https://github.com/Avunu/vertical-auto-repair-addons/compare/repair_tech_app-18.0.1.1.0...repair_tech_app-18.0.1.2.0) (2026-12-23)
 
 
