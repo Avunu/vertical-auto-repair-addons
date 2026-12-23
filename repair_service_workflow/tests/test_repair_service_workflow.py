@@ -3,6 +3,7 @@
 
 from lxml import etree
 
+from odoo.exceptions import UserError
 from odoo.tests import TransactionCase, tagged
 from odoo.tools.safe_eval import safe_eval
 
@@ -73,21 +74,84 @@ class TestRepairServiceWorkflow(TransactionCase):
         self.assertFalse(unaccepted.sale_line_id)
         self.assertNotIn(unaccepted, self.repair.repair_service_ids)
 
-    def test_create_invoice_confirms_the_sale_order(self):
-        action = self.repair.action_create_invoice()
-        order = self.repair.sale_order_id
-        self.assertEqual(order.state, "sale")
-        self.assertEqual(action["res_id"], order.id)
-        self.assertEqual(order.order_line.product_id, self.diag_fee)
-        self.assertFalse(order.picking_ids, "the repair moves the parts itself")
+    def _add_part(self):
+        part = self.env["product.product"].create(
+            {"name": "Rotor", "type": "consu", "list_price": 80.0}
+        )
+        return self.env["stock.move"].create(
+            {
+                "repair_id": self.repair.id,
+                "repair_line_type": "add",
+                "product_id": part.id,
+                "product_uom_qty": 2.0,
+                "price_unit": 60.0,
+            }
+        )
 
-    def test_create_invoice_confirms_an_open_quotation(self):
+    def test_create_invoice_makes_no_sale_order(self):
+        part = self._add_part()
+        unaccepted = self._service(self.labor)
+        self._service(self.diag_fee).display_name = "Diagnostic Fee\nFound a leak"
+        action = self.repair.action_create_invoice()
+        invoice = self.repair.invoice_ids
+        self.assertFalse(self.repair.sale_order_id)
+        self.assertEqual(action["res_id"], invoice.id)
+        self.assertEqual((invoice.state, invoice.move_type), ("draft", "out_invoice"))
+        self.assertEqual(invoice.partner_id, self.partner)
+        self.assertEqual(
+            [
+                (line.product_id, line.name, line.quantity, line.price_unit)
+                for line in invoice.invoice_line_ids
+            ],
+            [
+                (self.diag_fee, "Diagnostic Fee\nFound a leak", 1.0, 125.0),
+                (part.product_id, "Rotor", 2.0, 60.0),
+            ],
+        )
+        self.assertTrue(invoice.invoice_line_ids.tax_ids or not self.diag_fee.taxes_id)
+        self.assertFalse(unaccepted.active)
+        self.assertEqual(invoice._invoiced_repairs(), self.repair)
+
+    def test_create_invoice_bills_what_a_quotation_would(self):
+        self._add_part()
+        self.repair.action_create_sale_order()
+        order = self.repair.sale_order_id
+        vals = self.repair._prepare_direct_invoice()
+        invoice = self.env["account.move"].create(vals)
+        self.assertEqual(invoice.amount_untaxed, order.amount_untaxed)
+        self.assertEqual(invoice.amount_tax, order.amount_tax)
+
+    def test_create_invoice_twice_opens_the_first(self):
+        first = self.repair.action_create_invoice()["res_id"]
+        self.assertEqual(self.repair.action_create_invoice()["res_id"], first)
+        with self.assertRaisesRegex(UserError, "invoiced already"):
+            self.repair.action_create_sale_order()
+        self.repair.invoice_ids.button_cancel()
+        self.assertFalse(self.repair.invoice_ids)
+        self.assertNotEqual(self.repair.action_create_invoice()["res_id"], first)
+
+    def test_create_invoice_needs_something_to_bill(self):
+        self.repair.repair_service_ids.accepted = False
+        with self.assertRaisesRegex(UserError, "no accepted services"):
+            self.repair.action_create_invoice()
+
+    def test_create_invoice_under_warranty_is_free(self):
+        self._add_part()
+        self.repair.under_warranty = True
+        self.repair.action_create_invoice()
+        self.assertEqual(self.repair.invoice_ids.amount_total, 0.0)
+
+    def test_create_invoice_from_an_open_quotation(self):
         self.repair.action_create_sale_order()
         order = self.repair.sale_order_id
         self.assertEqual(order.state, "draft")
         self.repair.action_create_invoice()
         self.assertEqual(self.repair.sale_order_id, order)
         self.assertEqual(order.state, "sale")
+        self.assertEqual(self.repair.invoice_ids, order.invoice_ids)
+        self.assertEqual(order.invoice_ids.state, "draft")
+        self.assertFalse(order.picking_ids, "the repair moves the parts itself")
+        self.assertEqual(order.invoice_ids._invoiced_repairs(), self.repair)
 
     def test_a_service_created_from_the_line_is_in_hours(self):
         arch = etree.fromstring(

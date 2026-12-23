@@ -1,7 +1,8 @@
 # Copyright 2026 Avunu LLC (avu.nu)
 # License AGPL-3.0 or later (https://www.gnu.org/licenses/agpl.html).
 
-from odoo import _, fields, models
+from odoo import Command, _, api, fields, models
+from odoo.exceptions import UserError
 
 
 class RepairOrder(models.Model):
@@ -10,29 +11,143 @@ class RepairOrder(models.Model):
     sale_order_state = fields.Selection(
         related="sale_order_id.state", string="Sale Order Status"
     )
+    direct_invoice_ids = fields.One2many(
+        "account.move", "repair_order_id", string="Invoices Without a Sales Order"
+    )
+    invoice_ids = fields.Many2many(
+        "account.move",
+        string="Invoices",
+        compute="_compute_invoice_ids",
+        compute_sudo=True,
+        help="The customer invoices of this repair, made from it directly or from "
+        "its sales order. Cancelled ones are left out.",
+    )
+    invoice_count = fields.Integer(compute="_compute_invoice_ids", compute_sudo=True)
+
+    @api.depends(
+        "direct_invoice_ids.state",
+        "sale_order_id.order_line.invoice_lines.parent_state",
+    )
+    def _compute_invoice_ids(self):
+        for repair in self:
+            invoices = (
+                repair.direct_invoice_ids
+                | repair.sale_order_id.order_line.invoice_lines.move_id
+            ).filtered(lambda m: m.move_type == "out_invoice" and m.state != "cancel")
+            repair.invoice_ids = invoices
+            repair.invoice_count = len(invoices)
 
     def action_create_sale_order(self):
+        for repair in self:
+            if repair.invoice_ids:
+                raise UserError(_("%s is invoiced already.", repair.name))
         action = super().action_create_sale_order()
         # Unaccepted services never got a sale.order.line (see
         # RepairService._create_repair_sale_order_line); archive them now
         # rather than leaving them on the Services tab as dead weight.
         # Archived, not unlinked, so they stay recoverable/auditable.
+        self._archive_unaccepted_services()
+        return action
+
+    def _archive_unaccepted_services(self):
         self.repair_service_ids.filtered(lambda s: not s.accepted).write(
             {"active": False}
         )
-        return action
 
     def action_create_invoice(self):
-        """Bill the repair without a quotation first: create its sale order (or
-        take the quotation it already has) and confirm it.
+        """Bill the repair: a draft invoice of its accepted services and its
+        parts, with no sales order. A repair that has a sales order is invoiced
+        from that, so that the order knows it is; its quotation is confirmed
+        first.
         """
         self.ensure_one()
-        if not self.sale_order_id:
-            self.action_create_sale_order()
+        if self.invoice_ids:
+            return self.action_view_invoices()
         order = self.sale_order_id
-        if order.state in ("draft", "sent"):
-            order.action_confirm()
-        return self.action_view_sale_order()
+        if order and order.state != "cancel":
+            if order.state in ("draft", "sent"):
+                order.action_confirm()
+            order._create_invoices()
+        else:
+            self._create_direct_invoice()
+        return self.action_view_invoices()
+
+    def _create_direct_invoice(self):
+        self.ensure_one()
+        if not self.partner_id:
+            raise UserError(_("Set a customer on %s to invoice it.", self.name))
+        Move = self.env["account.move"]
+        if not Move.has_access("create"):
+            # As for a sales order: who may write it may invoice it.
+            self.check_access("write")
+            Move = Move.sudo()
+        vals = self._prepare_direct_invoice()
+        if not vals["invoice_line_ids"]:
+            raise UserError(
+                _("%s has no accepted services and no parts to invoice.", self.name)
+            )
+        invoice = Move.with_company(self.company_id).create(vals)
+        self._archive_unaccepted_services()
+        invoice.message_post_with_source(
+            "mail.message_origin_link",
+            render_values={"self": invoice, "origin": self},
+            subtype_xmlid="mail.mt_note",
+        )
+        return invoice
+
+    def _prepare_direct_invoice(self):
+        """The invoice's values. Its lines come from the values the sales order's
+        would, so both bill the same quantities at the same prices."""
+        self.ensure_one()
+        vals = {
+            "move_type": "out_invoice",
+            "partner_id": self.partner_id.address_get(["invoice"])["invoice"],
+            "partner_shipping_id": self.partner_id.address_get(["delivery"])[
+                "delivery"
+            ],
+            "company_id": self.company_id.id,
+            "invoice_user_id": self.env.user.id,
+            "invoice_origin": self.name,
+            "repair_order_id": self.id,
+            "vehicle_id": self.vehicle_id.id,
+        }
+        line_vals = [
+            service._prepare_sale_order_line_vals(service.product_uom_qty)
+            for service in self.repair_service_ids.filtered("accepted")
+        ] + [
+            move._prepare_repair_so_line_vals()
+            for move in self.move_ids
+            if move.repair_line_type == "add" and move.state != "cancel"
+        ]
+        vals["invoice_line_ids"] = [
+            Command.create(
+                {
+                    "product_id": line["product_id"],
+                    "quantity": line["product_uom_qty"],
+                    "product_uom_id": line["product_uom"],
+                    **{key: line[key] for key in ("name", "price_unit") if key in line},
+                }
+            )
+            for line in line_vals
+            if line["product_uom_qty"]
+        ]
+        return vals
+
+    def action_view_invoices(self):
+        self.ensure_one()
+        action = {
+            "type": "ir.actions.act_window",
+            "name": _("Invoices"),
+            "res_model": "account.move",
+            "context": {"default_move_type": "out_invoice", "create": False},
+        }
+        if len(self.invoice_ids) == 1:
+            return {**action, "view_mode": "form", "res_id": self.invoice_ids.id}
+        return {
+            **action,
+            "view_mode": "list,form",
+            "domain": [("id", "in", self.invoice_ids.ids)],
+        }
 
     def action_validate(self):
         self.ensure_one()

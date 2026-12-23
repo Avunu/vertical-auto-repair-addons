@@ -30,8 +30,8 @@
         </field>
     </record>
 
-    <!-- Billing a repair without going through a quotation: the sale order is
-         created confirmed. An open quotation is confirmed instead. -->
+    <!-- Billing a repair without going through a quotation: a draft invoice of
+         it. A repair with a sales order is invoiced from that. -->
     <record id="view_repair_order_form_create_invoice" model="ir.ui.view">
         <field name="name">repair.order.form.create.invoice</field>
         <field name="model">repair.order</field>
@@ -39,13 +39,28 @@
         <field name="arch" type="xml">
             <button name="action_create_sale_order" position="before">
                 <field name="sale_order_state" invisible="1" />
+                <field name="invoice_count" invisible="1" />
                 <button
                     name="action_create_invoice"
                     type="object"
                     string="Create Invoice"
-                    invisible="state == 'cancel' or sale_order_state in ('sale', 'cancel')"
+                    invisible="state == 'cancel' or invoice_count"
                 />
             </button>
+            <button name="action_create_sale_order" position="attributes">
+                <attribute name="invisible" add="invoice_count" separator=" or " />
+            </button>
+            <div name="button_box" position="inside">
+                <button
+                    name="action_view_invoices"
+                    type="object"
+                    class="oe_stat_button"
+                    icon="fa-pencil-square-o"
+                    invisible="not invoice_count"
+                >
+                    <field name="invoice_count" widget="statinfo" string="Invoices" />
+                </button>
+            </div>
         </field>
     </record>
 </odoo>
