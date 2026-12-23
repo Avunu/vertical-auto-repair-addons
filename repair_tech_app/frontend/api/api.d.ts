@@ -32,6 +32,7 @@ export interface RepairTechAppMethods {
   delete_timesheet: DeleteTimesheetMethod;
   find_job: FindJobMethod;
   finish: FinishMethod;
+  finished_jobs: FinishedJobsMethod;
   grade: GradeMethod;
   inbox: InboxMethod;
   inspection: InspectionMethod;
@@ -785,6 +786,22 @@ export interface FinishMethod {
 export interface FinishParams {
   repair_id: number;
 }
+/**
+ * The technician's jobs finished in the last two weeks, the last one
+ * first: there is often something to add once the work is done.
+ *
+ * This interface was referenced by `RepairTechApp`'s JSON-Schema
+ * via the `definition` "FinishedJobsMethod".
+ */
+export interface FinishedJobsMethod {
+  params: FinishedJobsParams;
+  result: JobSummary[];
+}
+/**
+ * This interface was referenced by `RepairTechApp`'s JSON-Schema
+ * via the `definition` "FinishedJobsParams".
+ */
+export interface FinishedJobsParams {}
 /**
  * Grade a checklist item. ``None`` leaves conditions, actions or the
  * note as they are. The severity is enough for the pass/fail result:

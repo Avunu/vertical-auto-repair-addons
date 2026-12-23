@@ -2,6 +2,7 @@
 # License AGPL-3.0 or later (https://www.gnu.org/licenses/agpl.html).
 
 import json
+from datetime import datetime, timedelta
 
 from odoo import api
 from odoo.exceptions import UserError, ValidationError
@@ -47,6 +48,29 @@ class TestJobList(TechCase):
 
     def test_my_jobs(self):
         self.assertIn(self.repair.id, self.ids(self.app.jobs()))
+
+    def _finish(self, repair):
+        # The history is what is asked; the suite's cases go without it.
+        repair = repair.with_context(tracking_disable=False)
+        repair.action_repair_start()
+        self.env.cr.flush()
+        repair.with_context(skip_service_finalize_wizard=True).action_repair_end()
+        self.env.cr.flush()
+
+    def test_a_finished_job_stays_in_reach(self):
+        theirs = self._make_repair(technician=self._other_technician())
+        later = self._make_repair()
+        self.assertEqual(self.app.finished_jobs(), [])
+        for repair in (self.repair, theirs, later):
+            self._finish(repair)
+        self.assertNotIn(self.repair.id, self.ids(self.app.jobs()))
+        self.assertEqual(self.ids(self.app.finished_jobs()), [later.id, self.repair.id])
+        self.app.post_message(repair_id=self.repair.id, body="Torqued the wheels")
+        self.assertIn("Torqued the wheels", self.repair.internal_notes)
+        self.repair.message_ids.filtered("tracking_value_ids").date = (
+            datetime.now() - timedelta(days=15)
+        )
+        self.assertEqual(self.ids(self.app.finished_jobs()), [later.id])
 
     def test_not_another_technicians_job(self):
         theirs = self._make_repair(technician=self._other_technician())

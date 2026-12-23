@@ -104,8 +104,8 @@ export function JobPage() {
                 title={`Finish ${job.name}?`}
                 description={
                     job.timer_running
-                        ? "Your timer on this job stops, and the job is marked repaired."
-                        : "The job is marked repaired, and leaves your list."
+                        ? "Your timer on this job stops, and the job is marked repaired. You can still add notes."
+                        : "The job is marked repaired. It stays under Recently finished for two weeks, so you can still add notes."
                 }
                 actionLabel="Finish"
                 actionVariant="primary"
