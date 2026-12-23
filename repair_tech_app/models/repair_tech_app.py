@@ -19,6 +19,10 @@ from ..schemas import JobSummary, RunningTimer, Vehicle
 # States in which the technician may still change parts.
 EDITABLE_REPAIR_STATES = ("draft", "confirmed", "under_repair")
 
+# "Recently finished" on My Jobs: how far back, and how many at most.
+FINISHED_DAYS = 14
+FINISHED_LIMIT = 30
+
 # ir.config_parameter keys behind Settings > Inventory > Technician App.
 PARAM = "repair_tech_app.{}"
 
@@ -84,6 +88,16 @@ class RepairTechApp(models.AbstractModel):
         that work, and any of them may pick it up), and, unless the shop turns
         it off, the jobs nobody has yet.
         """
+        state = expression.OR(
+            [
+                [("state", "in", ("confirmed", "under_repair"))],
+                [("state", "=", "draft"), ("repair_service_ids.accepted", "=", True)],
+            ]
+        )
+        return expression.AND([state, self._assignment_domain()])
+
+    def _assignment_domain(self):
+        """The jobs a technician sees, whatever their status."""
         uid = self.env.uid
         assignment = [
             [("technician_id", "=", uid)],
@@ -93,15 +107,8 @@ class RepairTechApp(models.AbstractModel):
             assignment.append([("user_id", "=", uid)])
         if self._option("show_unassigned", True):
             assignment.append([("technician_id", "=", False)])
-        state = expression.OR(
-            [
-                [("state", "in", ("confirmed", "under_repair"))],
-                [("state", "=", "draft"), ("repair_service_ids.accepted", "=", True)],
-            ]
-        )
         return expression.AND(
             [
-                state,
                 expression.OR(assignment),
                 [("company_id", "in", self.env.companies.ids)],
             ]
@@ -111,6 +118,35 @@ class RepairTechApp(models.AbstractModel):
         return self.env["repair.order"].search(
             self._job_domain(), order="priority desc, schedule_date asc, id asc"
         )
+
+    def _finished_job_search(self):
+        """The technician's jobs finished in the last FINISHED_DAYS days, the
+        last one first. When a job was finished is in its history: the last
+        change of its status."""
+        status = self.env["ir.model.fields"]._get("repair.order", "state")
+        since = self._now() - timedelta(days=FINISHED_DAYS)
+        changes = (
+            self.env["mail.tracking.value"]
+            .sudo()
+            .search(
+                [
+                    ("field_id", "=", status.id),
+                    ("mail_message_id.model", "=", "repair.order"),
+                    ("mail_message_id.date", ">=", since),
+                ],
+                order="id desc",
+            )
+        )
+        ids = list(dict.fromkeys(changes.mail_message_id.mapped("res_id")))
+        jobs = self.env["repair.order"].search(
+            expression.AND(
+                [
+                    [("id", "in", ids), ("state", "=", "done")],
+                    self._assignment_domain(),
+                ]
+            )
+        )
+        return jobs.sorted(lambda job: ids.index(job.id))[:FINISHED_LIMIT]
 
     def _get_job(self, repair_id):
         """One job. Not filtered by the list's domain: a job just finished

@@ -4,7 +4,8 @@
  *
  * My Jobs: the technician's own jobs first, then what they can pick up
  * (shared through an appointment type, or nobody's yet). Filter by typing;
- * scan a work order, plate or VIN to open its job.
+ * scan a work order, plate or VIN to open its job. The jobs just finished are
+ * at the bottom: there is often a note to add.
  */
 import {Badge} from "@astryxdesign/core/Badge";
 import {Button} from "@astryxdesign/core/Button";
@@ -17,7 +18,7 @@ import {Text} from "@astryxdesign/core/Text";
 import {TextInput} from "@astryxdesign/core/TextInput";
 import {VStack} from "@astryxdesign/core/VStack";
 import {FlagIcon, QrCodeIcon} from "@heroicons/react/24/solid";
-import {useSuspenseQuery} from "@tanstack/react-query";
+import {useQuery, useSuspenseQuery} from "@tanstack/react-query";
 import {getRouteApi} from "@tanstack/react-router";
 import {useDeferredValue, useEffect, useState} from "react";
 import type {JobSummary} from "../api/api";
@@ -44,6 +45,8 @@ export function matches(job: JobSummary, text: string): boolean {
 export function JobsPage() {
     const {data} = useSuspenseQuery(facade("jobs", {}));
     const jobs = withPendingJobs(data, useSavedActions());
+    // Not worth waiting for, nor failing for: the open jobs are the screen.
+    const finished = useQuery(facade("finished_jobs", {})).data ?? [];
     const search = route.useSearch();
     const navigate = route.useNavigate();
     const openScanner = useOpenScanner();
@@ -61,6 +64,7 @@ export function JobsPage() {
     const shown = jobs.filter((job) => matches(job, deferred));
     const mine = shown.filter((job) => job.is_mine);
     const others = shown.filter((job) => !job.is_mine);
+    const done = finished.filter((job) => matches(job, deferred) && !jobs.some(({id}) => id === job.id));
 
     return (
         <Page
@@ -84,14 +88,16 @@ export function JobsPage() {
         >
             {jobs.length === 0 ? (
                 <EmptyState title="No jobs right now" description="Jobs assigned to you, or that you can pick up, show here." />
-            ) : shown.length === 0 ? (
+            ) : shown.length === 0 && done.length === 0 ? (
                 <EmptyState title="Nothing matches" description={`No job matches “${deferred}”.`} />
-            ) : (
+            ) : null}
+            {shown.length > 0 || done.length > 0 ? (
                 <VStack gap={4}>
                     {mine.length > 0 ? <JobList title="Mine" jobs={mine} /> : null}
                     {others.length > 0 ? <JobList title="Shared and unassigned" jobs={others} /> : null}
+                    {done.length > 0 ? <JobList title="Recently finished" jobs={done} /> : null}
                 </VStack>
-            )}
+            ) : null}
         </Page>
     );
 }

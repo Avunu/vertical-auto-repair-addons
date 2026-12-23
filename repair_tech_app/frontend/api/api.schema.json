@@ -762,6 +762,33 @@
       "title": "FinishParams",
       "type": "object"
     },
+    "FinishedJobsMethod": {
+      "description": "The technician's jobs finished in the last two weeks, the last one\nfirst: there is often something to add once the work is done.",
+      "properties": {
+        "params": {
+          "$ref": "#/$defs/FinishedJobsParams"
+        },
+        "result": {
+          "items": {
+            "$ref": "#/$defs/JobSummary"
+          },
+          "title": "Result",
+          "type": "array"
+        }
+      },
+      "required": [
+        "params",
+        "result"
+      ],
+      "title": "FinishedJobsMethod",
+      "type": "object"
+    },
+    "FinishedJobsParams": {
+      "additionalProperties": false,
+      "properties": {},
+      "title": "FinishedJobsParams",
+      "type": "object"
+    },
     "GradeMethod": {
       "description": "Grade a checklist item. ``None`` leaves conditions, actions or the\nnote as they are. The severity is enough for the pass/fail result:\nshop_inspection maps it.",
       "properties": {
@@ -2604,6 +2631,9 @@
         "finish": {
           "$ref": "#/$defs/FinishMethod"
         },
+        "finished_jobs": {
+          "$ref": "#/$defs/FinishedJobsMethod"
+        },
         "grade": {
           "$ref": "#/$defs/GradeMethod"
         },
@@ -2728,6 +2758,7 @@
         "delete_timesheet",
         "find_job",
         "finish",
+        "finished_jobs",
         "grade",
         "inbox",
         "inspection",

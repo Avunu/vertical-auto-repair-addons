@@ -153,6 +153,13 @@ class RepairTechApp(models.AbstractModel):
         return [self._job_summary(job, running) for job in self._job_search()]
 
     @facade
+    def finished_jobs(self) -> list[JobSummary]:
+        """The technician's jobs finished in the last two weeks, the last one
+        first: there is often something to add once the work is done."""
+        running = self._running_lines()
+        return [self._job_summary(job, running) for job in self._finished_job_search()]
+
+    @facade
     def find_job(self, code: Code) -> JobSummary | None:
         """A job from a scanned or typed code: its reference, its quote's
         number, the VIN, the plate or the unit number. ``None`` if nothing
