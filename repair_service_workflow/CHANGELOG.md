@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.4.0](https://github.com/Avunu/vertical-auto-repair-addons/compare/repair_service_workflow-18.0.1.3.0...repair_service_workflow-18.0.1.4.0) (2026-12-24)
+
+
+### Features
+
+* **repair_service_workflow:** show the billing buttons only when they apply ([#83](https://github.com/Avunu/vertical-auto-repair-addons/issues/83)) ([3e62b21](https://github.com/Avunu/vertical-auto-repair-addons/commit/3e62b21d3d0f7b6ba122ce128e2c71bc60e662d7))
+
 ## [1.3.0](https://github.com/Avunu/vertical-auto-repair-addons/compare/repair_service_workflow-18.0.1.2.0...repair_service_workflow-18.0.1.3.0) (2026-12-23)
 
 
