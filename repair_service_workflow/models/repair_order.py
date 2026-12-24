@@ -23,6 +23,12 @@ class RepairOrder(models.Model):
         "its sales order. Cancelled ones are left out.",
     )
     invoice_count = fields.Integer(compute="_compute_invoice_ids", compute_sudo=True)
+    has_billable_items = fields.Boolean(
+        compute="_compute_has_billable_items",
+        compute_sudo=True,
+        help="Whether an invoice of this repair would have any lines: from its "
+        "sales order if it has one, else from its accepted services and its parts.",
+    )
 
     @api.depends(
         "direct_invoice_ids.state",
@@ -36,6 +42,49 @@ class RepairOrder(models.Model):
             ).filtered(lambda m: m.move_type == "out_invoice" and m.state != "cancel")
             repair.invoice_ids = invoices
             repair.invoice_count = len(invoices)
+
+    @api.depends(
+        "state",
+        "repair_service_ids.accepted",
+        "repair_service_ids.product_uom_qty",
+        "move_ids.repair_line_type",
+        "move_ids.state",
+        "move_ids.product_uom_qty",
+        "move_ids.quantity",
+        "sale_order_id.state",
+        "sale_order_id.order_line.display_type",
+        "sale_order_id.order_line.product_uom_qty",
+    )
+    def _compute_has_billable_items(self):
+        for repair in self:
+            order = repair.sale_order_id
+            if order and order.state != "cancel":
+                repair.has_billable_items = any(
+                    not line.display_type and line.product_uom_qty
+                    for line in order.order_line
+                )
+            else:
+                repair.has_billable_items = bool(
+                    repair._billable_services() or repair._billable_parts()
+                )
+
+    def _billable_services(self):
+        return self.repair_service_ids.filtered(
+            lambda service: service.accepted and service.product_uom_qty
+        )
+
+    def _billable_parts(self):
+        """The parts added, in the quantity _prepare_repair_so_line_vals bills:
+        the planned one until the repair is done, then the one used."""
+        return self.move_ids.filtered(
+            lambda move: move.repair_line_type == "add"
+            and move.state != "cancel"
+            and (
+                move.quantity
+                if move.repair_id.state == "done"
+                else move.product_uom_qty
+            )
+        )
 
     def action_create_sale_order(self):
         for repair in self:
@@ -113,12 +162,8 @@ class RepairOrder(models.Model):
         }
         line_vals = [
             service._prepare_sale_order_line_vals(service.product_uom_qty)
-            for service in self.repair_service_ids.filtered("accepted")
-        ] + [
-            move._prepare_repair_so_line_vals()
-            for move in self.move_ids
-            if move.repair_line_type == "add" and move.state != "cancel"
-        ]
+            for service in self._billable_services()
+        ] + [move._prepare_repair_so_line_vals() for move in self._billable_parts()]
         vals["invoice_line_ids"] = [
             Command.create(
                 {
@@ -129,7 +174,6 @@ class RepairOrder(models.Model):
                 }
             )
             for line in line_vals
-            if line["product_uom_qty"]
         ]
         return vals
 

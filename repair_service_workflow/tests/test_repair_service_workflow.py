@@ -135,6 +135,60 @@ class TestRepairServiceWorkflow(TransactionCase):
         with self.assertRaisesRegex(UserError, "no accepted services"):
             self.repair.action_create_invoice()
 
+    def test_billable_items(self):
+        diagnosis = self._service(self.diag_fee)
+        self.assertTrue(self.repair.has_billable_items)
+        diagnosis.accepted = False
+        self.assertFalse(self.repair.has_billable_items)
+        part = self._add_part()
+        self.assertTrue(self.repair.has_billable_items)
+        part.repair_line_type = "remove"
+        self.assertFalse(self.repair.has_billable_items)
+
+    def test_a_part_planned_but_not_used_is_not_billable(self):
+        self._service(self.diag_fee).accepted = False
+        part = self._add_part()
+        part.quantity = 0.0
+        self.assertTrue(self.repair.has_billable_items)
+        self.repair.state = "done"
+        self.assertFalse(self.repair.has_billable_items)
+
+    def test_billable_items_of_a_quotation(self):
+        self.repair.action_create_sale_order()
+        order = self.repair.sale_order_id
+        self.assertTrue(self.repair.has_billable_items)
+        order.order_line.product_uom_qty = 0.0
+        self.assertFalse(self.repair.has_billable_items)
+
+    def _button_hidden(self, name):
+        arch = etree.fromstring(
+            self.env["repair.order"].get_view(
+                self.env.ref("repair.view_repair_order_form").id, "form"
+            )["arch"]
+        )
+        expression = arch.find(f".//button[@name='{name}']").get("invisible")
+        repair = self.repair
+        return bool(
+            safe_eval(
+                expression,
+                {
+                    "state": repair.state,
+                    "sale_order_id": repair.sale_order_id.id,
+                    "invoice_count": repair.invoice_count,
+                    "has_billable_items": repair.has_billable_items,
+                },
+            )
+        )
+
+    def test_buttons_shown(self):
+        self.assertFalse(self._button_hidden("action_create_sale_order"))
+        self.assertFalse(self._button_hidden("action_create_invoice"))
+        self.repair.state = "done"
+        self.assertTrue(self._button_hidden("action_create_sale_order"))
+        self.assertFalse(self._button_hidden("action_create_invoice"))
+        self._service(self.diag_fee).accepted = False
+        self.assertTrue(self._button_hidden("action_create_invoice"))
+
     def test_create_invoice_under_warranty_is_free(self):
         self._add_part()
         self.repair.under_warranty = True
