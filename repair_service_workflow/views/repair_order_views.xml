@@ -31,7 +31,8 @@
     </record>
 
     <!-- Billing a repair without going through a quotation: a draft invoice of
-         it. A repair with a sales order is invoiced from that. -->
+         it, offered once there is something to bill. A repair with a sales order is
+         invoiced from that. A finished repair is past quoting. -->
     <record id="view_repair_order_form_create_invoice" model="ir.ui.view">
         <field name="name">repair.order.form.create.invoice</field>
         <field name="model">repair.order</field>
@@ -40,15 +41,20 @@
             <button name="action_create_sale_order" position="before">
                 <field name="sale_order_state" invisible="1" />
                 <field name="invoice_count" invisible="1" />
+                <field name="has_billable_items" invisible="1" />
                 <button
                     name="action_create_invoice"
                     type="object"
                     string="Create Invoice"
-                    invisible="state == 'cancel' or invoice_count"
+                    invisible="state == 'cancel' or invoice_count or not has_billable_items"
                 />
             </button>
             <button name="action_create_sale_order" position="attributes">
-                <attribute name="invisible" add="invoice_count" separator=" or " />
+                <attribute
+                    name="invisible"
+                    add="state == 'done' or invoice_count"
+                    separator=" or "
+                />
             </button>
             <div name="button_box" position="inside">
                 <button

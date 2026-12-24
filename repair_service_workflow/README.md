@@ -18,7 +18,8 @@ Confirm/Finalize review wizards to the repair order Services tab.
   and its parts, without a sales order. A repair that has a quotation or a sales order
   is invoiced from that: the quotation is confirmed first. **Create Quotation** still
   makes a quotation. A repair has one or the other; its invoices are behind a button on
-  it.
+  it. Create Invoice shows once there is an accepted service or a part to bill, and
+  Create Quotation is hidden once the repair is finished.
 - A service product created from a service line is sold by the hour, like the hours it
   is billed for.
 - Unaccepted services are archived (not billed) once a quotation is created from the
