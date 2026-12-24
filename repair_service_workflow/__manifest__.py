@@ -4,7 +4,7 @@
     "name": "Repair Service Workflow",
     "summary": "Service acceptance, estimated/actual time, and Confirm/Finalize "
     "wizards for repair orders",
-    "version": "18.0.1.3.0",
+    "version": "18.0.1.4.0",
     "category": "Inventory/Repair",
     "author": "Avunu LLC",
     "website": "https://github.com/Avunu/vertical-auto-repair-addons",
