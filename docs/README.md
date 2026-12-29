@@ -140,11 +140,10 @@ aggregate availability of every technician, then commits the job to one of them.
 
 ## Branches
 
-`develop` is the default branch and where pull requests go. Its code targets Odoo 18.0,
-the series in `.odoo-series`. `18.0` follows `develop` automatically (a workflow
-fast-forwards it after every push) and is the branch to install or pin. When a newer
-Odoo series is maintained, it gets its own branch (`19.0`, …) and changes flow up from
-`develop`.
+`18.0` is the default branch and the one pull requests go to. Its code targets Odoo
+18.0, the series named in `.odoo-series`. `18.0-release` moves only when a release is
+made, and is the branch to install or pin. When a newer Odoo series is maintained, it
+gets its own pair of branches (`19.0` and `19.0-release`, …).
 
 ## Install
 
@@ -152,11 +151,11 @@ Requires Odoo 18.0 and a PostgreSQL database. Pick the module or modules you wan
 pulls in the modules it depends on (see below), and those must be on your `addons_path`
 first. Here that includes other Avunu repositories as well as OCA ones.
 
-With a plain Odoo checkout, clone this repository on its `18.0` branch and add it to the
-addons path:
+With a plain Odoo checkout, clone this repository on its `18.0-release` branch and add
+it to the addons path:
 
 ```sh
-git clone --branch 18.0 https://github.com/Avunu/vertical-auto-repair-addons.git
+git clone --branch 18.0-release https://github.com/Avunu/vertical-auto-repair-addons.git
 odoo-bin --addons-path=odoo/addons,/path/to/vertical-auto-repair-addons,<your other addons paths> \
   -d <database> -i <module> --stop-after-init
 ```
@@ -167,7 +166,7 @@ and the addons path is regenerated from the folders present (run `direnv reload`
 afterwards):
 
 ```sh
-odoo module add Avunu/vertical-auto-repair-addons 18.0
+odoo module add Avunu/vertical-auto-repair-addons 18.0-release
 ```
 
 Add the repositories listed under Dependencies the same way.
@@ -182,8 +181,9 @@ READMEs give the steps.
 Each module's `__manifest__.py` is the source of truth. Besides Odoo core modules
 (`repair`, `fleet`, `hr_fleet`, `portal`, `sale_management`, `sale_timesheet`,
 `hr_timesheet`, `hr_attendance`, `purchase_stock`), the modules depend on the following.
-Use the 18.0 branch of each repository listed and clone the ones your chosen modules
-need; each Avunu repository's README lists what its own modules need in turn.
+Use the `18.0` branch of each OCA repository listed and `18.0-release` of each Avunu
+one, and clone the ones your chosen modules need; each Avunu repository's README lists
+what its own modules need in turn.
 
 | Module                        | Needs from OCA or others                                                                                                                                                                                                                                                                                                                                                                                                                                                   | Python packages |
 | ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------- |
