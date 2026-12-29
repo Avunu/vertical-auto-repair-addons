@@ -616,3 +616,7 @@ enable = false
 # check_templates.mjs is a Node development script (an ES module), not addon code loaded by Odoo.
 [tool.odoo-nix.js-xml]
 exclude = ["shopfloor_repair_mobile/static/check_templates.mjs"]
+
+[tool.odoo-nix.readme]
+title = "Avunu auto repair vertical"
+tagline = "Odoo for automotive repair shops: inspections, estimates, scheduling and a technician app"

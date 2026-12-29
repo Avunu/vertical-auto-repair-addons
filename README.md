@@ -1,182 +1,188 @@
+<!-- odoo-nix:begin header -->
+
+<div align="center">
+
+<img src="fleet_vehicle_simplify/static/description/icon.svg" width="80" alt="">
+
 # Avunu auto repair vertical
 
-Odoo 18.0 modules for automotive repair shops: digital vehicle inspections and the
-customer's inspection report, estimates built from inspection findings, appointment
-scheduling, the service workflow on the repair order, an iPad-first technician app, and
-the shop's job board. They are built and maintained by [Avunu LLC](https://avunu.net)
-and published for anyone to use. Together they form an industry vertical in the spirit
-of OCA's `vertical-*` repositories (such as
-[OCA/vertical-hotel](https://github.com/OCA/vertical-hotel)), built on Avunu's
-[repair](https://github.com/Avunu/repair-addons),
-[fleet](https://github.com/Avunu/fleet-addons), and
-[EDI](https://github.com/Avunu/edi-addons) addons and on OCA modules.
+Odoo for automotive repair shops: inspections, estimates, scheduling and a technician app
 
-## Modules
+[![CI](https://github.com/Avunu/vertical-auto-repair-addons/actions/workflows/ci.yml/badge.svg?branch=18.0)](https://github.com/Avunu/vertical-auto-repair-addons/actions/workflows/ci.yml)
+[![License: AGPL-3](https://img.shields.io/badge/license-AGPL--3-blue)](LICENSE)
+[![Odoo 18.0](https://img.shields.io/badge/Odoo-18.0-blue)](https://github.com/odoo/odoo/tree/18.0)
+[![Documentation](https://img.shields.io/badge/docs-docs.avunu.net-blue)](https://docs.avunu.net/vertical-auto-repair-addons/)
 
-### Inspections and estimates
+</div>
 
-A repair order's inspections feed both the customer's report and the estimate.
+<!-- odoo-nix:end header -->
 
-| Module                                                       | What it does                                                                                                                                                                                                                                                | Licence           |
-| ------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------- |
-| [`shop_inspection`](shop_inspection/README.md)               | Digital vehicle inspections (DVI) on repair orders, built on OCA `fleet_vehicle_inspection`: severity grades, condition and recommended-action catalogues, measurements with out-of-spec flags, grading inline in the checklist, and four seeded checklists | AGPL-3.0-or-later |
-| [`shop_inspection_report`](shop_inspection_report/README.md) | The customer's inspection report: one PDF per repair order covering all of the visit's inspections, with measurements and photos, sent by email and shown on the customer portal                                                                            | AGPL-3.0-or-later |
-| [`shop_estimate`](shop_estimate/README.md)                   | Turns inspection findings into a quotation of canned service jobs: must-do jobs become order lines and the rest optional products the customer can accept on the portal; approved jobs add their parts and labour to the repair order                       | AGPL-3.0-or-later |
+## Overview
 
-### Scheduling and service workflow
+Together these addons turn Odoo into a shop management system. They build on Avunu's [repair](https://github.com/Avunu/repair-addons), [fleet](https://github.com/Avunu/fleet-addons) and [EDI](https://github.com/Avunu/edi-addons) addons and on OCA modules.
 
-| Module                                                                 | What it does                                                                                                                                                                                                                                                                           | Licence           |
-| ---------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------- |
-| [`shop_scheduling`](shop_scheduling/README.md)                         | Books repair orders into OCA `resource_booking` appointments: a slot is offered when any qualified technician is free, the job goes to one of them, and the appointment and the repair order's date, duration and technician stay in sync                                              | AGPL-3.0-or-later |
-| [`repair_service_workflow`](repair_service_workflow/README.md)         | Customer acceptance and estimated/actual time for each service on the repair order's Services tab, with review wizards at Confirm Repair and End Repair; unaccepted services are archived, not billed, once a quotation is created                                                     | AGPL-3.0-or-later |
-| `repair_service_productivity`                                          | Computes the Timesheets app's Billable Time and Non-billable Time for repair work: each technician gets their share of a service's invoiced time once the repair order has been invoiced, and clocked attendance beyond that is non-billable; adds an Estimated vs Actual Time measure | AGPL-3.0-or-later |
-| [`repair_purchase_order_match`](repair_purchase_order_match/README.md) | Links a purchase order imported from an emailed or EDI document to its repair order: automatically when its PO number is a repair order number, otherwise through an AI suggestion that a user confirms from the chatter. Both steps are also available as `muk_mcp` tools     | AGPL-3.0-or-later |
+<!-- odoo-nix:begin addons -->
 
-### Technician app and job board
+## Addons
 
-Installable web apps in React and TypeScript, over typed model methods ("facades") that
-`repair_tech_api` defines and generates the TypeScript from.
+### [Fleet Vehicle Simplify](fleet_vehicle_simplify/README.md)
 
-| Module                                             | What it does                                                                                                                                                                                                                                                                                                                          | Licence           |
-| -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------- |
-| [`repair_tech_app`](repair_tech_app/README.md)     | The technician's iPad app at `/repair-tech/app/`: jobs, a work timer per service, parts and the parts catalogue, inspections with measurements and photos, timesheets and the time clock; camera and hardware scanning, opens offline. Replaces `shopfloor_repair` and `shopfloor_repair_mobile` and takes their data over on install | AGPL-3.0-or-later |
-| [`repair_tech_board`](repair_tech_board/README.md) | The shop's TV board at `/repair-tech/board/`: open jobs as colour-coded cards, one column per technician                                                                                                                                                                                                                              | AGPL-3.0-or-later |
-| [`repair_tech_api`](repair_tech_api/README.md)     | Typed facades (Pydantic) callable over call_kw and JSON-2, the TypeScript and client generated from them, the plumbing for installable apps, and the board's data                                                                                                                                                                     | AGPL-3.0-or-later |
+`fleet_vehicle_simplify`
 
-### Fleet app and demo data
+Strips the Fleet app down to what an auto repair shop needs. A shop's vehicles belong to
+its customers, so the European tax fields, employee driver assignment and the
+lease-vehicle workflow don't apply to them.
 
-| Module                             | What it does                                                                                                                                                                                                                                                                                          | Licence           |
-| ---------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------- |
-| `fleet_vehicle_simplify`           | Strips the Fleet app down to what a repair shop needs: no tax fields, driver assignment or lease workflow, fewer menus (its inspection menus included), the VIN under the vehicle's title, decoded VIN data correctable by hand, and a default search that also matches VIN, owner and decoded fields | AGPL-3.0-or-later |
-| [`shop_demo`](shop_demo/README.md) | Seeds USA Demo Company with a worked repair-shop scenario (customers, vehicles whose synthetic VINs decode on NHTSA vPIC, parts, canned jobs, technicians, and repair orders at every stage) by driving the real workflow; uninstalling removes it                                                    | AGPL-3.0-or-later |
+### [Payroll Hours: Repair Jobs](payroll_hours_repair/README.md)
 
-## Branches
+`payroll_hours_repair`
 
-`develop` is the default branch and where pull requests go. Its code targets Odoo 18.0,
-the series in `.odoo-series`. `18.0` follows `develop` automatically (a workflow
-fast-forwards it after every push) and is the branch to install or pin. When a newer
-Odoo series is maintained, it gets its own branch (`19.0`, …) and changes flow up from
-`develop`.
+In the **Attendances › Payroll Hours** tree, time on a repair job reads as it does in
+the technician app: the vehicle (or the customer, without one), the repair order's
+number and the service. Other timesheet entries keep their project and task.
 
-## Install
+### [Repair Purchase Order Match](repair_purchase_order_match/README.md)
 
-Requires Odoo 18.0 and a PostgreSQL database. Pick the module or modules you want; each
-pulls in the modules it depends on (see below), and those must be on your `addons_path`
-first. Here that includes other Avunu repositories as well as OCA ones.
+`repair_purchase_order_match`
 
-With a plain Odoo checkout, clone this repository on its `18.0` branch and add it to the
-addons path:
+Links an imported purchase order to its repair order. When the PO number is a repair
+order number, it links them automatically; otherwise it asks MuK AI's decision model
+which open repair order the purchase order most likely belongs to, and posts a "Confirm
+Match" button to both records' chatter - one click links them the same way the **Match
+Repair** button does by hand.
+
+### [Repair Service Productivity Reporting](repair_service_productivity/README.md)
+
+`repair_service_productivity`
+
+Attributes repair order Services-tab time to employees in the Timesheets app's Billable
+Time report, and compares it with their attendance. Timesheet lines not linked to a
+repair service keep what `sale_timesheet` computes for them.
+
+### [Repair Service Workflow](repair_service_workflow/README.md)
+
+`repair_service_workflow`
+
+Adds a customer-acceptance workflow, estimated/actual time tracking, and
+Confirm/Finalize review wizards to the repair order Services tab.
+
+### [Repair Technician API](repair_tech_api/README.md)
+
+`repair_tech_api`
+
+What the shop's own frontends are built on: typed model methods ("facades") they call,
+the TypeScript generated from them, and the plumbing that makes a frontend an
+installable app. It also holds the job board's data. Two frontends use it:
+[`repair_tech_app`](repair_tech_app/), the technician's app, and
+[`repair_tech_board`](repair_tech_board/), the shop's TV board.
+
+### [Repair Technician App](repair_tech_app/README.md)
+
+`repair_tech_app`
+
+The technician's app, for an iPad on a bay: their jobs, a work timer on each service,
+parts and the parts catalogue, digital vehicle inspections with measurements and photos,
+their timesheets, and the time clock. It is an installable web app at
+**`/repair-tech/app/`**, signed in with the user's ordinary Odoo session.
+
+### [Repair Job Board](repair_tech_board/README.md)
+
+`repair_tech_board`
+
+The shop's TV: open repair jobs as color-coded cards, one column per technician plus an
+Unassigned column. React 19 (with the React Compiler) and TypeScript 7, compiled by Vite
+into `static/dist/`, at `/repair-tech/board/`.
+
+### [Shop Demo Data](shop_demo/README.md)
+
+`shop_demo`
+
+Seeds **USA Demo Company** with a worked repair-shop scenario — enough realistic data to
+click through the whole job lifecycle from intake to invoice without typing anything
+first.
+
+### [Shop Estimate Builder](shop_estimate/README.md)
+
+`shop_estimate`
+
+Turns digital-inspection findings into a customer quote where the customer dynamically
+approves or declines individual jobs from the portal, and approved jobs populate the
+repair order.
+
+### [Shop Digital Vehicle Inspection](shop_inspection/README.md)
+
+`shop_inspection`
+
+Extends the OCA `fleet_vehicle_inspection` stack into a full digital vehicle inspection
+(DVI) tool for a repair shop, linked to repair orders.
+
+### [Shop Inspection Report](shop_inspection_report/README.md)
+
+`shop_inspection_report`
+
+Customer-facing digital vehicle inspection report for a repair-shop visit, built on
+`shop_inspection`.
+
+### [Shop Scheduling](shop_scheduling/README.md)
+
+`shop_scheduling`
+
+Ties repair orders to `resource_booking` appointments so the shop schedules against the
+aggregate availability of every technician, then commits the job to one of them.
+
+<!-- odoo-nix:end addons -->
+
+<!-- odoo-nix:begin installation -->
+
+## Installation
+
+In a project built with [odoo-nix](https://github.com/Avunu/odoo-nix):
 
 ```sh
-git clone --branch 18.0 https://github.com/Avunu/vertical-auto-repair-addons.git
-odoo-bin --addons-path=odoo/addons,/path/to/vertical-auto-repair-addons,<your other addons paths> \
-  -d <database> -i <module> --stop-after-init
+odoo module add Avunu/vertical-auto-repair-addons 18.0-release
 ```
 
-With [odoo-nix](https://github.com/Avunu/odoo-nix), add the repository from the dev
-shell. `odoo module add` accepts an `owner/repo` and a branch, adds it as a submodule,
-and the addons path is regenerated from the folders present (run `direnv reload`
-afterwards):
+Anywhere else, clone the repository and add it to your `addons_path`:
 
 ```sh
-odoo module add Avunu/vertical-auto-repair-addons 18.0
+git clone --branch 18.0-release https://github.com/Avunu/vertical-auto-repair-addons.git
 ```
 
-Add the repositories listed under Dependencies the same way.
+Each addon is also a zip and a wheel on the [releases page](https://github.com/Avunu/vertical-auto-repair-addons/releases).
 
-Some modules need setting up after install: appointment types and bookable technicians
-for `shop_scheduling`, a MuK AI decision model for `repair_purchase_order_match`, and the
-Technician group, employees and a timesheet project for the technician app. Their
-READMEs give the steps.
+The addons build on others from [Avunu/edi-addons](https://github.com/Avunu/edi-addons), [Avunu/fleet-addons](https://github.com/Avunu/fleet-addons), [Avunu/payroll-addons](https://github.com/Avunu/payroll-addons), [Avunu/repair-addons](https://github.com/Avunu/repair-addons), [Avunu/shopfloor-app-addons](https://github.com/Avunu/shopfloor-app-addons), [Avunu/web-addons](https://github.com/Avunu/web-addons), [muk-it/odoo-modules](https://github.com/muk-it/odoo-modules), [OCA/calendar](https://github.com/OCA/calendar), [OCA/connector](https://github.com/OCA/connector), [OCA/edi](https://github.com/OCA/edi), [OCA/edi-framework](https://github.com/OCA/edi-framework), [OCA/fleet](https://github.com/OCA/fleet), [OCA/l10n-usa](https://github.com/OCA/l10n-usa), [OCA/project](https://github.com/OCA/project), [OCA/queue](https://github.com/OCA/queue), [OCA/repair](https://github.com/OCA/repair), [OCA/rest-framework](https://github.com/OCA/rest-framework), [OCA/server-auth](https://github.com/OCA/server-auth), [OCA/server-env](https://github.com/OCA/server-env), [OCA/server-tools](https://github.com/OCA/server-tools), [OCA/shopfloor-app](https://github.com/OCA/shopfloor-app), [OCA/timesheet](https://github.com/OCA/timesheet), [OCA/web](https://github.com/OCA/web) and [OCA/web-api](https://github.com/OCA/web-api). Each addon's `__manifest__.py` lists what it needs.
 
-## Dependencies
+<!-- odoo-nix:end installation -->
 
-Each module's `__manifest__.py` is the source of truth. Besides Odoo core modules
-(`repair`, `fleet`, `hr_fleet`, `portal`, `sale_management`, `sale_timesheet`,
-`hr_timesheet`, `hr_attendance`, `purchase_stock`), the modules depend on the following.
-Use the 18.0 branch of each repository listed and clone the ones your chosen modules
-need; each Avunu repository's README lists what its own modules need in turn.
+<!-- odoo-nix:begin support -->
 
-| Module                        | Needs from OCA or others                                                                                                                                                                                                                                                                                                                                                                                                                                                   | Python packages |
-| ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------- |
-| `shop_inspection`             | `fleet_vehicle_inspection` and `fleet_vehicle_inspection_template` ([OCA/fleet](https://github.com/OCA/fleet)), `repair_fleet_vehicle` ([Avunu/repair-addons](https://github.com/Avunu/repair-addons))                                                                                                                                                                                                                                                                     | none            |
-| `shop_inspection_report`      | `shop_inspection` (this repository)                                                                                                                                                                                                                                                                                                                                                                                                                                        | none            |
-| `shop_estimate`               | `repair_service_so_sync` ([Avunu/repair-addons](https://github.com/Avunu/repair-addons)), `shop_inspection` (this repository)                                                                                                                                                                                                                                                                                                                                              | none            |
-| `shop_scheduling`             | `repair_service` and `repair_scheduled_date_calendar_view` ([OCA/repair](https://github.com/OCA/repair)), `resource_booking` ([OCA/calendar](https://github.com/OCA/calendar)), `shop_inspection` (this repository)                                                                                                                                                                                                                                                        | none            |
-| `repair_service_workflow`     | `repair_service_so_sync`, `repair_timesheet_time_control` and `repair_purchase_order_parts` ([Avunu/repair-addons](https://github.com/Avunu/repair-addons)), `shop_scheduling` (this repository)                                                                                                                                                                                                                                                                           | none            |
-| `repair_service_productivity` | `hr_timesheet_sheet` ([OCA/timesheet](https://github.com/OCA/timesheet)), `repair_service_workflow` (this repository)                                                                                                                                                                                                                                                                                                                                                      | none            |
-| `repair_purchase_order_match` | `edi_purchase_oca` ([OCA/edi-framework](https://github.com/OCA/edi-framework)), `queue_job` ([OCA/queue](https://github.com/OCA/queue)), `muk_mcp` and `muk_ai_decision` ([muk-it/odoo-modules](https://github.com/muk-it/odoo-modules)), `repair_purchase_order_parts` and `repair_fleet_vehicle` ([Avunu/repair-addons](https://github.com/Avunu/repair-addons)), `edi_purchase_order_import` ([Avunu/edi-addons](https://github.com/Avunu/edi-addons))                                        | none            |
-| `repair_tech_api`             | `repair_stage` ([Avunu/repair-addons](https://github.com/Avunu/repair-addons)), `shop_inspection` and `shop_scheduling` (this repository)                                                                                                                                                                                                                                                                                                                                  | `pydantic`      |
-| `repair_tech_board`           | `repair_tech_api` (this repository)                                                                                                                                                                                                                                                                                                                                                                                                                                        | none            |
-| `repair_tech_app`             | `repair_timesheet_time_control` ([Avunu/repair-addons](https://github.com/Avunu/repair-addons)), `repair_tech_api`, `repair_service_workflow`, `shop_inspection` and `shop_scheduling` (this repository)                                                                                                                                                                                                                                                                   | `pydantic`      |
-| `fleet_vehicle_simplify`      | `shop_vehicle_vin` ([Avunu/fleet-addons](https://github.com/Avunu/fleet-addons)), `shop_inspection` (this repository)                                                                                                                                                                                                                                                                                                                                                      | none            |
-| `shop_demo`                   | `l10n_us_gaap` ([OCA/l10n-usa](https://github.com/OCA/l10n-usa)), `repair_fleet_vehicle`, `repair_order_template_service`, `repair_service_so_sync` and `repair_timesheet_time_control` ([Avunu/repair-addons](https://github.com/Avunu/repair-addons)), `shop_vehicle_catalog` and `shop_vehicle_vin` ([Avunu/fleet-addons](https://github.com/Avunu/fleet-addons)), `shop_inspection`, `shop_inspection_report`, `shop_estimate` and `shop_scheduling` (this repository) | none            |
+## Support
 
-`shop_demo` seeds a company named USA Demo Company, which `l10n_us_gaap`'s demo data
-creates, and stops with an error if there is none: install it into a database with demo
-data.
+- Documentation: [docs.avunu.net/vertical-auto-repair-addons/](https://docs.avunu.net/vertical-auto-repair-addons/)
+- Bug reports and questions: [GitHub issues](https://github.com/Avunu/vertical-auto-repair-addons/issues)
+- E-mail: <mail@avu.nu>
 
-`shop_inspection` and OCA `repair_quality_control`
-([OCA/repair](https://github.com/OCA/repair)) both define `repair.order.inspection_ids`,
-for different models; `shop_demo`'s README describes how cancelling a repair order fails
-when both are installed.
+<!-- odoo-nix:end support -->
 
-`repair_tech_app` and `repair_tech_board` are compiled frontends: each has a
-`package.json` and a pnpm lockfile, and its `build` script writes `static/dist/`, which
-is not committed. odoo-nix builds them into the deployed tree; elsewhere, run
-`pnpm install && pnpm run build` in each before installing it.
+<!-- odoo-nix:begin development -->
 
 ## Development
 
-The repository carries its own development environment, built by
-[odoo-nix](https://github.com/Avunu/odoo-nix) in addons mode. OCB and the repositories
-these modules depend on are flake inputs pinned in `flake.lock`, and the Python
-environment is locked in `nix/`. You need Nix with flakes, and optionally direnv.
-
 ```sh
-git clone https://github.com/Avunu/vertical-auto-repair-addons.git && cd vertical-auto-repair-addons
-direnv allow                  # or: nix develop --no-pure-eval
-devenv up                     # PostgreSQL, Odoo and Mailpit
-odoo db provision             # a database with every module here installed
+direnv allow         # or: nix develop --no-pure-eval
+devenv up            # PostgreSQL, Odoo and Mailpit
+odoo db provision    # a database with every addon here installed
 odoo test fleet_vehicle_simplify
 ```
 
-After `nix flake update`, or when a module gains a `depends` or a Python requirement,
-run `odoo project relock` and commit `flake.lock` and `nix/`. A new dependency on
-another repository also needs its input and an `externalSources` entry in `flake.nix`.
-See odoo-nix's
-[A repository of addons](https://github.com/Avunu/odoo-nix/blob/main/docs/scaffolding/addons-repository.md).
+Pull requests go to `18.0`. The managed files, checks and release flow are described in the [standards documentation](https://docs.avunu.net/odoo-nix/docs/standards/).
 
-## Tests
+<!-- odoo-nix:end development -->
 
-Odoo runs a module's tests when you install or update it with `--test-enable`. Select a
-module's tests with a `--test-tags` filter and use a throwaway database:
+<!-- odoo-nix:begin license -->
 
-```sh
-odoo-bin -c odoo.conf -d <testdb> -i <module> \
-  --test-enable --test-tags /<module> --stop-after-init
-```
+## License
 
-Notes:
+AGPL-3, Copyright (c) Avunu LLC → [LICENSE](LICENSE)
 
-- `repair_tech_app` and `repair_tech_board` have browser tests that run the built
-  frontend in Chrome; they are skipped until it is built (`odoo module build`).
-  `repair_tech_app`'s frontend also has its own unit tests: `pnpm test` in the addon.
-  Its test products use `RTA-TEST-*` barcodes, because `product.barcode` is unique
-  across the database.
-- `repair_purchase_order_match`'s tests replace the decision model with a mock, so no API
-  key is needed.
-- `shop_demo`, `fleet_vehicle_simplify` and `repair_service_productivity` have no
-  automated tests.
-
-## Licence
-
-Every module is licensed under the
-[GNU Affero General Public License v3.0 or later](LICENSE). The licence of each module
-is also stated in its `__manifest__.py` (`AGPL-3`, Odoo's identifier for version 3) and
-in its source file headers. No module vendors third-party code.
-
-## Provenance
-
-These modules were first developed in a private Avunu project, as part of Avunu's client
-work, and imported here.
+<!-- odoo-nix:end license -->
