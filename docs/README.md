@@ -18,44 +18,125 @@ of OCA's `vertical-*` repositories (such as
 [fleet](https://github.com/Avunu/fleet-addons), and
 [EDI](https://github.com/Avunu/edi-addons) addons and on OCA modules.
 
-## Modules
+A repair order's inspections feed both the customer's report and the estimate. The
+technician app and the job board are installable web apps in React and TypeScript, over
+typed model methods ("facades") that `repair_tech_api` defines and generates the
+TypeScript from.
 
-### Inspections and estimates
+<!-- odoo-nix:begin addons -->
 
-A repair order's inspections feed both the customer's report and the estimate.
+<!-- prettier-ignore-start -->
 
-| Module                                                | What it does                                                                                                                                                                                                                                                | Licence           |
-| ----------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------- |
-| [`shop_inspection`](shop_inspection.md)               | Digital vehicle inspections (DVI) on repair orders, built on OCA `fleet_vehicle_inspection`: severity grades, condition and recommended-action catalogues, measurements with out-of-spec flags, grading inline in the checklist, and four seeded checklists | AGPL-3.0-or-later |
-| [`shop_inspection_report`](shop_inspection_report.md) | The customer's inspection report: one PDF per repair order covering all of the visit's inspections, with measurements and photos, sent by email and shown on the customer portal                                                                            | AGPL-3.0-or-later |
-| [`shop_estimate`](shop_estimate.md)                   | Turns inspection findings into a quotation of canned service jobs: must-do jobs become order lines and the rest optional products the customer can accept on the portal; approved jobs add their parts and labour to the repair order                       | AGPL-3.0-or-later |
+## Addons
 
-### Scheduling and service workflow
+### [Fleet Vehicle Simplify](fleet_vehicle_simplify.md)
 
-| Module                                                          | What it does                                                                                                                                                                                                                                                                           | Licence           |
-| --------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------- |
-| [`shop_scheduling`](shop_scheduling.md)                         | Books repair orders into OCA `resource_booking` appointments: a slot is offered when any qualified technician is free, the job goes to one of them, and the appointment and the repair order's date, duration and technician stay in sync                                              | AGPL-3.0-or-later |
-| [`repair_service_workflow`](repair_service_workflow.md)         | Customer acceptance and estimated/actual time for each service on the repair order's Services tab, with review wizards at Confirm Repair and End Repair; unaccepted services are archived, not billed, once a quotation is created                                                     | AGPL-3.0-or-later |
-| `repair_service_productivity`                                   | Computes the Timesheets app's Billable Time and Non-billable Time for repair work: each technician gets their share of a service's invoiced time once the repair order has been invoiced, and clocked attendance beyond that is non-billable; adds an Estimated vs Actual Time measure | AGPL-3.0-or-later |
-| [`repair_purchase_order_match`](repair_purchase_order_match.md) | Links a purchase order imported from an emailed or EDI document to its repair order: automatically when its PO number is a repair order number, otherwise through an AI suggestion that a user confirms from the chatter. Both steps are also available as `muk_mcp` tools             | AGPL-3.0-or-later |
+`fleet_vehicle_simplify`
 
-### Technician app and job board
+Strips the Fleet app down to what an auto repair shop needs. A shop's vehicles belong to
+its customers, so the European tax fields, employee driver assignment and the
+lease-vehicle workflow don't apply to them.
 
-Installable web apps in React and TypeScript, over typed model methods ("facades") that
-`repair_tech_api` defines and generates the TypeScript from.
+### [Payroll Hours: Repair Jobs](payroll_hours_repair.md)
 
-| Module                                      | What it does                                                                                                                                                                                                                                                                                                                          | Licence           |
-| ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------- |
-| [`repair_tech_app`](repair_tech_app.md)     | The technician's iPad app at `/repair-tech/app/`: jobs, a work timer per service, parts and the parts catalogue, inspections with measurements and photos, timesheets and the time clock; camera and hardware scanning, opens offline. Replaces `shopfloor_repair` and `shopfloor_repair_mobile` and takes their data over on install | AGPL-3.0-or-later |
-| [`repair_tech_board`](repair_tech_board.md) | The shop's TV board at `/repair-tech/board/`: open jobs as colour-coded cards, one column per technician                                                                                                                                                                                                                              | AGPL-3.0-or-later |
-| [`repair_tech_api`](repair_tech_api.md)     | Typed facades (Pydantic) callable over call_kw and JSON-2, the TypeScript and client generated from them, the plumbing for installable apps, and the board's data                                                                                                                                                                     | AGPL-3.0-or-later |
+`payroll_hours_repair`
 
-### Fleet app and demo data
+In the **Attendances › Payroll Hours** tree, time on a repair job reads as it does in
+the technician app: the vehicle (or the customer, without one), the repair order's
+number and the service. Other timesheet entries keep their project and task.
 
-| Module                      | What it does                                                                                                                                                                                                                                                                                          | Licence           |
-| --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------- |
-| `fleet_vehicle_simplify`    | Strips the Fleet app down to what a repair shop needs: no tax fields, driver assignment or lease workflow, fewer menus (its inspection menus included), the VIN under the vehicle's title, decoded VIN data correctable by hand, and a default search that also matches VIN, owner and decoded fields | AGPL-3.0-or-later |
-| [`shop_demo`](shop_demo.md) | Seeds USA Demo Company with a worked repair-shop scenario (customers, vehicles whose synthetic VINs decode on NHTSA vPIC, parts, canned jobs, technicians, and repair orders at every stage) by driving the real workflow; uninstalling removes it                                                    | AGPL-3.0-or-later |
+### [Repair Purchase Order Match](repair_purchase_order_match.md)
+
+`repair_purchase_order_match`
+
+Links an imported purchase order to its repair order. When the PO number is a repair
+order number, it links them automatically; otherwise it asks MuK AI's decision model
+which open repair order the purchase order most likely belongs to, and posts a "Confirm
+Match" button to both records' chatter - one click links them the same way the **Match
+Repair** button does by hand.
+
+### [Repair Service Productivity Reporting](repair_service_productivity.md)
+
+`repair_service_productivity`
+
+Attributes repair order Services-tab time to employees in the Timesheets app's Billable
+Time report, and compares it with their attendance. Timesheet lines not linked to a
+repair service keep what `sale_timesheet` computes for them.
+
+### [Repair Service Workflow](repair_service_workflow.md)
+
+`repair_service_workflow`
+
+Adds a customer-acceptance workflow, estimated/actual time tracking, and
+Confirm/Finalize review wizards to the repair order Services tab.
+
+### [Repair Technician API](repair_tech_api.md)
+
+`repair_tech_api`
+
+What the shop's own frontends are built on: typed model methods ("facades") they call,
+the TypeScript generated from them, and the plumbing that makes a frontend an
+installable app. It also holds the job board's data. Two frontends use it:
+[`repair_tech_app`](../repair_tech_app/), the technician's app, and
+[`repair_tech_board`](../repair_tech_board/), the shop's TV board.
+
+### [Repair Technician App](repair_tech_app.md)
+
+`repair_tech_app`
+
+The technician's app, for an iPad on a bay: their jobs, a work timer on each service,
+parts and the parts catalogue, digital vehicle inspections with measurements and photos,
+their timesheets, and the time clock. It is an installable web app at
+**`/repair-tech/app/`**, signed in with the user's ordinary Odoo session.
+
+### [Repair Job Board](repair_tech_board.md)
+
+`repair_tech_board`
+
+The shop's TV: open repair jobs as color-coded cards, one column per technician plus an
+Unassigned column. React 19 (with the React Compiler) and TypeScript 7, compiled by Vite
+into `static/dist/`, at `/repair-tech/board/`.
+
+### [Shop Demo Data](shop_demo.md)
+
+`shop_demo`
+
+Seeds **USA Demo Company** with a worked repair-shop scenario — enough realistic data to
+click through the whole job lifecycle from intake to invoice without typing anything
+first.
+
+### [Shop Estimate Builder](shop_estimate.md)
+
+`shop_estimate`
+
+Turns digital-inspection findings into a customer quote where the customer dynamically
+approves or declines individual jobs from the portal, and approved jobs populate the
+repair order.
+
+### [Shop Digital Vehicle Inspection](shop_inspection.md)
+
+`shop_inspection`
+
+Extends the OCA `fleet_vehicle_inspection` stack into a full digital vehicle inspection
+(DVI) tool for a repair shop, linked to repair orders.
+
+### [Shop Inspection Report](shop_inspection_report.md)
+
+`shop_inspection_report`
+
+Customer-facing digital vehicle inspection report for a repair-shop visit, built on
+`shop_inspection`.
+
+### [Shop Scheduling](shop_scheduling.md)
+
+`shop_scheduling`
+
+Ties repair orders to `resource_booking` appointments so the shop schedules against the
+aggregate availability of every technician, then commits the job to one of them.
+
+<!-- prettier-ignore-end -->
+
+<!-- odoo-nix:end addons -->
 
 ## Branches
 
